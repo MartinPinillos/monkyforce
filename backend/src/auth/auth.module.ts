@@ -14,6 +14,7 @@ import { Permission } from './permission.entity';
 import { UserRole } from './user-role.entity';
 import { RolePermission } from './role-permission.entity';
 import { PermissionsGuard } from './permissions.guard';
+import { AuthGuard } from './auth.guard';
 
 @Module({
   imports: [
@@ -33,8 +34,9 @@ import { PermissionsGuard } from './permissions.guard';
     AuthTokenService,
     AuthCookieService,
     AuthService,
+    AuthGuard,
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
-  exports: [AuthTokenService, AuthCookieService],
+  exports: [AuthTokenService, AuthCookieService, AuthService, AuthGuard],
 })
 export class AuthModule {}

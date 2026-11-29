@@ -1,7 +1,7 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomUUID } from 'node:crypto';
-import { IsNull, Repository } from 'typeorm';
+import { IsNull, MoreThan, Repository } from 'typeorm';
 import {
   normalizarNombreUsuario,
   validarPassword,
@@ -80,6 +80,48 @@ export class AuthService {
     }
 
     return this.cargarRolesYPermisos(user);
+  }
+
+  async renovarSesion(
+    refreshToken?: string,
+  ): Promise<{ tokens: AuthTokenPair; user: AuthUser }> {
+    if (!refreshToken) {
+      throw new UnauthorizedException();
+    }
+
+    const payload = await this.tokens.validarTokenRenovacion(refreshToken);
+    const user = await this.users.findOneBy({
+      id: Number(payload.sub),
+      active: 1,
+    });
+    if (!user) {
+      throw new UnauthorizedException();
+    }
+
+    const sessionUser = await this.cargarRolesYPermisos(user);
+    const pair = await this.tokens.generarTokens(user.id, payload.sid);
+    const resultado = await this.sessions.update(
+      {
+        id: payload.sid,
+        userId: user.id,
+        refreshTokenHash: createHash('sha256')
+          .update(refreshToken)
+          .digest('hex'),
+        revokedAt: IsNull(),
+        expiresAt: MoreThan(new Date()),
+      },
+      {
+        refreshTokenHash: createHash('sha256')
+          .update(pair.refreshToken)
+          .digest('hex'),
+        expiresAt: pair.refreshExpiresAt,
+      },
+    );
+    if (resultado.affected !== 1) {
+      throw new UnauthorizedException();
+    }
+
+    return { tokens: pair, user: sessionUser };
   }
 
   async cerrarSesion(
