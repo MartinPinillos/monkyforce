@@ -2,10 +2,18 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomUUID } from 'node:crypto';
 import { IsNull, Repository } from 'typeorm';
-import { normalizeLoginName, verifyPassword } from '../users/user-password';
+import {
+  normalizarNombreUsuario,
+  validarPassword,
+} from '../users/user-password';
 import { User } from '../users/user.entity';
 import { AuthSession } from './auth-session.entity';
 import { AuthTokenService, type AuthTokenPair } from './auth-token.service';
+import type { AuthUser } from './auth-user';
+import { Role } from './role.entity';
+import { UserRole } from './user-role.entity';
+import { RolePermission } from './role-permission.entity';
+import { Permission } from './permission.entity';
 
 @Injectable()
 export class AuthService {
@@ -14,14 +22,18 @@ export class AuthService {
     @InjectRepository(AuthSession)
     private readonly sessions: Repository<AuthSession>,
     private readonly tokens: AuthTokenService,
+    @InjectRepository(Role) private readonly roles: Repository<Role>,
   ) {}
 
-  async login(login: unknown, password: unknown): Promise<AuthTokenPair> {
+  async iniciarSesion(
+    login: unknown,
+    password: unknown,
+  ): Promise<{ tokens: AuthTokenPair; user: AuthUser }> {
     if (typeof login !== 'string' || typeof password !== 'string') {
       throw new UnauthorizedException();
     }
 
-    const loginName = normalizeLoginName(login);
+    const loginName = normalizarNombreUsuario(login);
     if (
       !loginName ||
       loginName.length > 100 ||
@@ -32,13 +44,14 @@ export class AuthService {
     }
 
     const user = await this.users.findOneBy({ loginName });
-    const validPassword = await verifyPassword(password, user?.passwordHash);
+    const validPassword = await validarPassword(password, user?.passwordHash);
     if (!user || user.active !== 1 || !validPassword) {
       throw new UnauthorizedException();
     }
 
+    const sessionUser = await this.cargarRolesYPermisos(user);
     const id = randomUUID();
-    const pair = await this.tokens.issuePair(user.id, id);
+    const pair = await this.tokens.generarTokens(user.id, id);
     await this.sessions.insert({
       id,
       userId: user.id,
@@ -49,13 +62,33 @@ export class AuthService {
       revokedAt: null,
     });
 
-    return pair;
+    return { tokens: pair, user: sessionUser };
   }
 
-  async logout(accessToken?: string, refreshToken?: string): Promise<void> {
+  async obtenerUsuarioSesion(accessToken?: string): Promise<AuthUser> {
+    if (!accessToken) {
+      throw new UnauthorizedException();
+    }
+
+    const payload = await this.tokens.validarTokenAcceso(accessToken);
+    const user = await this.users.findOneBy({
+      id: Number(payload.sub),
+      active: 1,
+    });
+    if (!user) {
+      throw new UnauthorizedException();
+    }
+
+    return this.cargarRolesYPermisos(user);
+  }
+
+  async cerrarSesion(
+    accessToken?: string,
+    refreshToken?: string,
+  ): Promise<void> {
     const payload =
-      (await this.tokens.readLogoutToken(refreshToken, 'refresh')) ??
-      (await this.tokens.readLogoutToken(accessToken, 'access'));
+      (await this.tokens.leerTokenParaCerrarSesion(refreshToken, 'refresh')) ??
+      (await this.tokens.leerTokenParaCerrarSesion(accessToken, 'access'));
     if (!payload) {
       return;
     }
@@ -64,5 +97,45 @@ export class AuthService {
       { id: payload.sid, userId: Number(payload.sub), revokedAt: IsNull() },
       { revokedAt: new Date() },
     );
+  }
+
+  private async cargarRolesYPermisos(user: User): Promise<AuthUser> {
+    const assignments = await this.roles
+      .createQueryBuilder('role')
+      .innerJoin(UserRole, 'assignment', 'assignment.roleId = role.id')
+      .leftJoin(
+        RolePermission,
+        'rolePermission',
+        'rolePermission.roleId = role.id AND rolePermission.active = :active',
+      )
+      .leftJoin(
+        Permission,
+        'permission',
+        'permission.id = rolePermission.permissionId AND permission.active = :active',
+      )
+      .where('assignment.userId = :userId', { userId: user.id })
+      .andWhere('assignment.active = :active AND role.active = :active', {
+        active: 1,
+      })
+      .select('role.code', 'roleCode')
+      .addSelect('permission.code', 'permissionCode')
+      .distinct(true)
+      .getRawMany<{ roleCode: string; permissionCode: string | null }>();
+
+    const roles = new Set<string>();
+    const permissions = new Set<string>();
+    for (const assignment of assignments) {
+      roles.add(assignment.roleCode);
+      if (assignment.permissionCode) {
+        permissions.add(assignment.permissionCode);
+      }
+    }
+
+    return {
+      id: user.id,
+      loginName: user.loginName,
+      roles: [...roles].sort(),
+      permissions: [...permissions].sort(),
+    };
   }
 }

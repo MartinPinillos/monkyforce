@@ -20,19 +20,19 @@ export class AuthCookieService {
     };
   }
 
-  readAccessToken(request: Request): string | undefined {
+  leerTokenAcceso(request: Request): string | undefined {
     return (
       parseCookie(request.headers.cookie ?? '')[ACCESS_COOKIE] || undefined
     );
   }
 
-  readRefreshToken(request: Request): string | undefined {
+  leerTokenRenovacion(request: Request): string | undefined {
     return (
       parseCookie(request.headers.cookie ?? '')[REFRESH_COOKIE] || undefined
     );
   }
 
-  set(response: Response, tokens: AuthTokenPair): void {
+  setCookies(response: Response, tokens: AuthTokenPair): void {
     response.cookie(ACCESS_COOKIE, tokens.accessToken, {
       ...this.options,
       expires: tokens.accessExpiresAt,
@@ -43,7 +43,7 @@ export class AuthCookieService {
     });
   }
 
-  clear(response: Response): void {
+  limpiarCookies(response: Response): void {
     response.clearCookie(ACCESS_COOKIE, this.options);
     response.clearCookie(REFRESH_COOKIE, this.options);
   }

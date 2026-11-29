@@ -36,7 +36,10 @@ export class AuthTokenService {
     private readonly sessions: Repository<AuthSession>,
   ) {}
 
-  async issuePair(userId: number, sessionId: string): Promise<AuthTokenPair> {
+  async generarTokens(
+    userId: number,
+    sessionId: string,
+  ): Promise<AuthTokenPair> {
     const iat = Math.floor(Date.now() / 1000);
     const claims = { sub: String(userId), sid: sessionId, iat };
     const { secret, accessTtlSeconds, refreshTtlSeconds } = this.config;
@@ -71,15 +74,15 @@ export class AuthTokenService {
     };
   }
 
-  verifyAccessToken(token: string): Promise<AuthTokenPayload> {
-    return this.verifySession(token, 'access');
+  validarTokenAcceso(token: string): Promise<AuthTokenPayload> {
+    return this.validarTokenYSesion(token, 'access');
   }
 
-  verifyRefreshToken(token: string): Promise<AuthTokenPayload> {
-    return this.verifySession(token, 'refresh');
+  validarTokenRenovacion(token: string): Promise<AuthTokenPayload> {
+    return this.validarTokenYSesion(token, 'refresh');
   }
 
-  async readLogoutToken(
+  async leerTokenParaCerrarSesion(
     token: string | undefined,
     type: TokenType,
   ): Promise<AuthTokenPayload | null> {
@@ -88,7 +91,7 @@ export class AuthTokenService {
     }
 
     try {
-      return await this.verify(token, type, true);
+      return await this.validarToken(token, type, true);
     } catch (error) {
       if (error instanceof UnauthorizedException) {
         return null;
@@ -97,11 +100,11 @@ export class AuthTokenService {
     }
   }
 
-  private async verifySession(
+  private async validarTokenYSesion(
     token: string,
     type: TokenType,
   ): Promise<AuthTokenPayload> {
-    const payload = await this.verify(token, type);
+    const payload = await this.validarToken(token, type);
     const session = await this.sessions.findOneBy({
       id: payload.sid,
       userId: Number(payload.sub),
@@ -120,7 +123,7 @@ export class AuthTokenService {
     return payload;
   }
 
-  private async verify(
+  private async validarToken(
     token: string,
     type: TokenType,
     ignoreExpiration = false,
@@ -137,7 +140,7 @@ export class AuthTokenService {
       throw new UnauthorizedException();
     }
 
-    if (!isTokenPayload(payload, type)) {
+    if (!tieneDatosTokenValidos(payload, type)) {
       throw new UnauthorizedException();
     }
 
@@ -145,7 +148,7 @@ export class AuthTokenService {
   }
 }
 
-function isTokenPayload(
+function tieneDatosTokenValidos(
   payload: Partial<AuthTokenPayload>,
   type: TokenType,
 ): payload is AuthTokenPayload {
