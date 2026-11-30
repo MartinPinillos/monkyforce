@@ -1,6 +1,9 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { randomUUID } from 'node:crypto';
+import { InjectRepository } from '@nestjs/typeorm';
+import { createHash, randomUUID } from 'node:crypto';
+import { IsNull, MoreThan, Repository } from 'typeorm';
+import { AuthSession } from './auth-session.entity';
 import { AuthConfig } from './auth.config';
 
 type TokenType = 'access' | 'refresh';
@@ -29,9 +32,14 @@ export class AuthTokenService {
   constructor(
     private readonly jwt: JwtService,
     private readonly config: AuthConfig,
+    @InjectRepository(AuthSession)
+    private readonly sessions: Repository<AuthSession>,
   ) {}
 
-  async issuePair(userId: number, sessionId: string): Promise<AuthTokenPair> {
+  async generarTokens(
+    userId: number,
+    sessionId: string,
+  ): Promise<AuthTokenPair> {
     const iat = Math.floor(Date.now() / 1000);
     const claims = { sub: String(userId), sid: sessionId, iat };
     const { secret, accessTtlSeconds, refreshTtlSeconds } = this.config;
@@ -66,17 +74,59 @@ export class AuthTokenService {
     };
   }
 
-  verifyAccessToken(token: string): Promise<AuthTokenPayload> {
-    return this.verify(token, 'access');
+  validarTokenAcceso(token: string): Promise<AuthTokenPayload> {
+    return this.validarTokenYSesion(token, 'access');
   }
 
-  verifyRefreshToken(token: string): Promise<AuthTokenPayload> {
-    return this.verify(token, 'refresh');
+  validarTokenRenovacion(token: string): Promise<AuthTokenPayload> {
+    return this.validarTokenYSesion(token, 'refresh');
   }
 
-  private async verify(
+  async leerTokenParaCerrarSesion(
+    token: string | undefined,
+    type: TokenType,
+  ): Promise<AuthTokenPayload | null> {
+    if (!token) {
+      return null;
+    }
+
+    try {
+      return await this.validarToken(token, type, true);
+    } catch (error) {
+      if (error instanceof UnauthorizedException) {
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  private async validarTokenYSesion(
     token: string,
     type: TokenType,
+  ): Promise<AuthTokenPayload> {
+    const payload = await this.validarToken(token, type);
+    const session = await this.sessions.findOneBy({
+      id: payload.sid,
+      userId: Number(payload.sub),
+      revokedAt: IsNull(),
+      expiresAt: MoreThan(new Date()),
+    });
+    if (
+      !session ||
+      (type === 'refresh' &&
+        session.refreshTokenHash !==
+          createHash('sha256').update(token).digest('hex'))
+    ) {
+      throw new UnauthorizedException();
+    }
+
+    return payload;
+  }
+
+  private async validarToken(
+    token: string,
+    type: TokenType,
+    ignoreExpiration = false,
   ): Promise<AuthTokenPayload> {
     let payload: Partial<AuthTokenPayload>;
     try {
@@ -84,12 +134,13 @@ export class AuthTokenService {
         ...JWT_SCOPE,
         algorithms: [JWT_ALGORITHM],
         secret: this.config.secret,
+        ignoreExpiration,
       });
     } catch {
       throw new UnauthorizedException();
     }
 
-    if (!isTokenPayload(payload, type)) {
+    if (!tieneDatosTokenValidos(payload, type)) {
       throw new UnauthorizedException();
     }
 
@@ -97,7 +148,7 @@ export class AuthTokenService {
   }
 }
 
-function isTokenPayload(
+function tieneDatosTokenValidos(
   payload: Partial<AuthTokenPayload>,
   type: TokenType,
 ): payload is AuthTokenPayload {

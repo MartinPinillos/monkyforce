@@ -125,7 +125,7 @@ Contrato físico propuesto para P01 (sin DER disponible):
 - Nombres obligatorios y únicos ignorando mayúsculas y espacios exteriores:
   globalmente para telas y por tela para colores, incluso estando deshabilitados.
 - La FK impide eliminar una tela con colores. No hay borrado en cascada.
-- TypeORM registra ejecuciones en `MF_MIGRATIONS`. No se crean ni alteran tablas
+- TypeORM registra ejecuciones en `migrations`. No se crean ni alteran tablas
   de usuarios, roles o permisos. Docker y su volumen se reutilizan.
 - Entidades, repositorios e integración de persistencia con Nest quedan para
   la segunda parte. No se incluyen endpoints ni pantallas en esta entrega.
