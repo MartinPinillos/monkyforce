@@ -52,11 +52,12 @@ La referencia describe seguridad con prefijo `MF_`, pero `main` usa `USERS`,
 `ROLES` y `PERMISSIONS`. P01 no modifica ni recrea esas tablas, sus asociaciones
 o sesiones, ni las variantes `MF_*` si existen en el ambiente.
 
-La migración provisional `1795219200000-create-fabrics.ts` crea `MF_FABRICS`
-y `MF_FABRIC_COLORS`, y no cumple este contrato. Antes de reemplazarla se debe
-consultar el historial y las tablas del ambiente. Si ya fue aplicada o contiene
-datos, corresponde una migración de transición; no se borran datos ni se cambia
-el historial para hacerla coincidir.
+La migración provisional `1795219200000-create-fabrics.ts` se reemplazó por
+`1795219200000-crear-telas-colores.ts`. Antes del cambio se consultó Oracle:
+el esquema local no tenía tablas ni historial de migraciones. La nueva migración
+rechaza las tablas provisionales `MF_FABRICS` y `MF_FABRIC_COLORS` si existen.
+Si otro ambiente ya aplicó la versión anterior, requiere una migración de
+transición; no se borran datos ni se cambia el historial para hacerla coincidir.
 
 ## Bloques de trabajo
 
@@ -79,4 +80,15 @@ que no se alteraron. La reversión elimina los datos de P01; se prueba únicamen
 con datos descartables. Oracle confirma el DDL implícitamente, por lo que un fallo
 parcial requiere inspección antes de reintentar.
 
-La validación en Oracle queda pendiente de los siguientes bloques.
+## Resultado del bloque 2 — 30/11/2026
+
+Compilación del backend correcta. En un usuario temporal de Oracle se probó
+la migración mediante TypeORM: creación de las tres tablas, inserción con ancho
+nulo, asociación válida, rechazo de ambas FK inválidas, pareja duplicada,
+unidad y estado inválidos, y borrado de un color asociado.
+La reversión eliminó las tres tablas y una segunda ejecución volvió a crearlas.
+El usuario temporal y sus objetos se eliminaron al finalizar.
+
+Quedan para el bloque de validación completo los metadatos detallados,
+la unicidad de nombres, los colores compartidos, la protección ante tablas
+preexistentes y la comparación de seguridad antes y después.

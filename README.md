@@ -104,59 +104,36 @@ El script `crear-schema.sh` prepara el usuario/esquema de la aplicación en cada
 
 ## Backend
 
-### Migración de telas y colores (primera parte)
+### Telas y colores
 
-Configurar el `.env` de la raíz y levantar Oracle como se indica arriba. La
-conexión usa `APP_DB_USERNAME`, `APP_DB_PASSWORD` y `APP_DB_CONNECT_STRING`.
-No se ejecutan migraciones automáticamente al iniciar el backend.
+El contrato de P01 está en la [SPEC de telas y colores](docs/specs/telas-colores.md).
+La migración crea TELAS, COLORES y TELA_COLOR según el DER v0.2.
+Reutiliza la conexión y el historial de TypeORM. No modifica tablas de seguridad.
+No se ejecutan migraciones al iniciar el backend.
 
-```bash
-npm --prefix backend run migration:show
-npm --prefix backend run migration:run
-npm --prefix backend run migration:show
-```
+Desde backend/, con Oracle iniciado y el .env configurado:
 
-El contrato basado en el DER v0.2 está en la [SPEC de telas y colores](docs/specs/telas-colores.md).
-La migración actual es provisional y todavía debe adecuarse a ese contrato.
-Lo siguiente describe esa implementación anterior y sus pruebas previstas:
+~~~bash
+npm run migration:show
+npm run migration:run
+npm run migration:show
+~~~
 
-- `MF_FABRICS`: ID identity, nombre de hasta 120 caracteres, unidad `M`/`KG`,
-  ancho de referencia en metros `NUMBER(8,3)` positivo y habilitado `0`/`1`.
-- `MF_FABRIC_COLORS`: ID identity, FK a tela, nombre de hasta 80 caracteres y
-  habilitado `0`/`1`. Cada color pertenece a una tela; no hay catálogo global.
-- Nombres obligatorios y únicos ignorando mayúsculas y espacios exteriores:
-  globalmente para telas y por tela para colores, incluso estando deshabilitados.
-- La FK impide eliminar una tela con colores. No hay borrado en cascada.
-- TypeORM registra ejecuciones en `migrations`. No se crean ni alteran tablas
-  de usuarios, roles o permisos. Docker y su volumen se reutilizan.
-- Entidades, repositorios e integración de persistencia con Nest quedan para
-  la segunda parte. No se incluyen endpoints ni pantallas en esta entrega.
+Estos comandos incluyen todas las migraciones pendientes del proyecto.
+Para revertir la última migración ejecutada, en un esquema descartable:
 
-Validación manual en una base de desarrollo descartable:
+~~~bash
+npm run migration:revert
+~~~
 
-1. Ejecutar la migración y comprobar las dos tablas, sus constraints e índices
-   en `USER_TABLES`, `USER_CONSTRAINTS` y `USER_INDEXES`.
-2. Insertar una tela válida y un color con su ID. Confirmar que se rechazan
-   unidad distinta de `M`/`KG`, ancho cero/negativo, nombres vacíos o solo
-   espacios, estado distinto de `0`/`1` y un color con FK inexistente.
-3. Confirmar que nombres como `Azul` y ` azul ` colisionan en una misma tela,
-   pero pueden existir en telas diferentes. Comprobar que una tela con colores
-   no puede eliminarse.
-4. Revertir, comprobar que las tablas de telas desaparecen y las tablas ajenas
-   permanecen intactas; volver a ejecutar para comprobar recreación:
+La última migración puede ser de otra funcionalidad: revisar antes el historial.
+La reversión de P01 elimina TELA_COLOR, COLORES y TELAS, en ese orden,
+incluidos sus datos. Oracle confirma el DDL implícitamente; ante un fallo parcial,
+revisar tablas e historial antes de reintentar.
 
-```bash
-npm --prefix backend run migration:revert
-npm --prefix backend run migration:run
-```
-
-La reversión elimina los datos de estas dos tablas. Oracle hace commit implícito
-del DDL: una ejecución fallida puede dejar objetos parciales. La migración
-rechaza tablas preexistentes; no las omite ni las borra automáticamente. Ante
-un fallo, revisar el esquema y el historial antes de reintentar. `revert`
-revierte la última migración registrada, no una ejecución parcial fallida.
-
-Referencia CLI: https://typeorm.io/docs/migrations/executing/
+Se rechazan tablas de telas preexistentes, incluidas MF_FABRICS y
+MF_FABRIC_COLORS. No se borran ni se convierten automáticamente.
+Entidades y repositorios quedan para el siguiente bloque.
 
 En una terminal:
 
