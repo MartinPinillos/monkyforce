@@ -110,3 +110,28 @@ El esquema temporal se eliminó al finalizar.
 
 Quedan pendientes los metadatos detallados, la unicidad de nombres, la protección
 ante tablas preexistentes y la comparación de seguridad antes y después.
+
+## Resultado del bloque 4 — 30/11/2026
+
+Se agregó `backend/test/telas-oracle.cjs`, ejecutable desde `backend/` con
+`npm run test:telas:oracle`. Compila y valida contra Oracle en un usuario
+temporal independiente del esquema de la aplicación.
+
+La ejecución pasó en Oracle Free 23.26.3.0. Se verificaron tipos, precisión,
+longitudes, nulabilidad, identity, PK, FK, restricciones únicas, CHECK e índice
+por color. También nombres y parejas duplicados, valores obligatorios,
+unidades/estados inválidos, referencias inexistentes, colores compartidos
+y borrados restringidos. Las cinco tablas preexistentes contempladas provocan
+un rechazo sin perder datos, crear tablas adicionales ni registrar la migración.
+
+Se aplicaron las migraciones reales de seguridad de `main` y se cargaron datos
+de prueba en sus seis tablas. Para los nombres `MF_USERS`, `MF_ROLES` y
+`MF_PERMISSIONS`, ausentes en `main`, se crearon tablas testigo mínimas;
+no representan una validación del esquema histórico completo del DER.
+Se compararon datos, columnas, restricciones, índices e historial de seguridad
+antes y después de ejecutar, revertir y volver a ejecutar P01: sin diferencias.
+Una segunda ejecución sin cambios no aplicó ninguna migración adicional.
+
+El usuario temporal se eliminó al finalizar. La migración no se aplicó al
+esquema de la aplicación. La compatibilidad con Oracle 19c no se ejecutó:
+la instancia disponible es Oracle Free 23.26.3.0.

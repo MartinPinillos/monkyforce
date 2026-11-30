@@ -137,6 +137,18 @@ Las entidades Tela, Color y TelaColor están en backend/src/telas/.
 TelasModule registra y exporta sus repositorios TypeORM para inyectarlos con
 @InjectRepository. Usa la conexión compartida y mantiene synchronize desactivado.
 
+Para repetir la validación de P01 en Oracle, desde backend/:
+
+```bash
+npm run test:telas:oracle
+```
+
+Usa APP_DB_CONNECT_STRING y ORACLE_PWD del .env para conectar como SYSTEM.
+Crea un usuario temporal, aplica las migraciones de seguridad y prueba P01
+sin modificar el esquema de la aplicación. El usuario se elimina al terminar,
+incluso si falla una comprobación. Los cinco mensajes de tablas preexistentes
+son rechazos esperados; el resultado final debe indicar OK y salir con código 0.
+
 En una terminal:
 
 ```bash

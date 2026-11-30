@@ -20,6 +20,7 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
+    "test:telas:oracle": "npm run build && node --env-file=../.env test/telas-oracle.cjs",
     "migration:show": "npm run build && node --env-file-if-exists=../.env node_modules/typeorm/cli.js migration:show -d dist/database/data-source.js"
   },
   "dependencies": {
