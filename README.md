@@ -133,7 +133,9 @@ revisar tablas e historial antes de reintentar.
 
 Se rechazan tablas de telas preexistentes, incluidas MF_FABRICS y
 MF_FABRIC_COLORS. No se borran ni se convierten automáticamente.
-Entidades y repositorios quedan para el siguiente bloque.
+Las entidades Tela, Color y TelaColor están en backend/src/telas/.
+TelasModule registra y exporta sus repositorios TypeORM para inyectarlos con
+@InjectRepository. Usa la conexión compartida y mantiene synchronize desactivado.
 
 En una terminal:
 

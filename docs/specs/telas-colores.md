@@ -92,3 +92,21 @@ El usuario temporal y sus objetos se eliminaron al finalizar.
 Quedan para el bloque de validación completo los metadatos detallados,
 la unicidad de nombres, los colores compartidos, la protección ante tablas
 preexistentes y la comparación de seguridad antes y después.
+
+## Resultado del bloque 3 — 30/11/2026
+
+Se agregaron `Tela`, `Color` y `TelaColor` en `backend/src/telas/`, con propiedades
+en español, PK compuesta y relaciones a los catálogos. `TelasModule` registra
+y exporta sus repositorios con `TypeOrmModule.forFeature`; se inyectan mediante
+`@InjectRepository`, como los repositorios de autenticación.
+Las entidades usan la conexión compartida y `synchronize` continúa desactivado.
+
+La compilación y el test existente del backend pasaron. En un esquema temporal
+de Oracle se resolvieron los tres repositorios desde un módulo Nest y se probaron
+IDs generados, estado predeterminado, ancho nulo y decimal, carga de relaciones,
+un color compartido entre dos telas, actualización del estado, rechazo de una
+pareja duplicada y eliminación de una asociación sin borrar el color compartido.
+El esquema temporal se eliminó al finalizar.
+
+Quedan pendientes los metadatos detallados, la unicidad de nombres, la protección
+ante tablas preexistentes y la comparación de seguridad antes y después.
