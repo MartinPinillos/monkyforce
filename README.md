@@ -116,7 +116,9 @@ npm --prefix backend run migration:run
 npm --prefix backend run migration:show
 ```
 
-Contrato físico propuesto para P01 (sin DER disponible):
+El contrato basado en el DER v0.2 está en la [SPEC de telas y colores](docs/specs/telas-colores.md).
+La migración actual es provisional y todavía debe adecuarse a ese contrato.
+Lo siguiente describe esa implementación anterior y sus pruebas previstas:
 
 - `MF_FABRICS`: ID identity, nombre de hasta 120 caracteres, unidad `M`/`KG`,
   ancho de referencia en metros `NUMBER(8,3)` positivo y habilitado `0`/`1`.

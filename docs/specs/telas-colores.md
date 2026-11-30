@@ -1,0 +1,82 @@
+# Telas y colores — KAN-11 / P01
+
+## Alcance
+
+Crear la persistencia de telas y sus colores habilitados mediante una migración
+TypeORM reversible, con entidades y repositorios. No incluye endpoints ni pantallas.
+
+El contrato toma como referencia el DER v0.2 entregado para esta tarea:
+`01_maestros.mmd`, el diccionario de `LEEME_DER.md` y las definiciones de
+`TELAS`, `COLORES` y `TELA_COLOR` en `monkyforce_oracle_19c_v02.sql`.
+Los archivos originales se conservan localmente en `backend/MonkyForce_DER/`.
+Esta SPEC recoge lo necesario para implementar P01 sin subir el paquete completo.
+
+## Contrato físico
+
+| Tabla | Columna | Tipo Oracle | Condición |
+|---|---|---|---|
+| TELAS | ID_TELA | NUMBER(19) | PK, identity BY DEFAULT ON NULL |
+| TELAS | NOMBRE | VARCHAR2(120 CHAR) | Obligatorio, único |
+| TELAS | UNIDAD_MEDIDA | VARCHAR2(5 CHAR) | Obligatoria, M o KG |
+| TELAS | ANCHO_REFERENCIA_CM | NUMBER(16,3) | Opcional, en centímetros |
+| TELAS | ACTIVA | CHAR(1) | Obligatoria, Y o N, predeterminado Y |
+| COLORES | ID_COLOR | NUMBER(19) | PK, identity BY DEFAULT ON NULL |
+| COLORES | NOMBRE | VARCHAR2(40 CHAR) | Obligatorio, único |
+| TELA_COLOR | ID_TELA | NUMBER(19) | PK compuesta, FK a TELAS |
+| TELA_COLOR | ID_COLOR | NUMBER(19) | PK compuesta, FK a COLORES |
+
+Los colores forman un catálogo compartido. La presencia de una pareja en
+`TELA_COLOR` representa un color habilitado para esa tela. No se agrega un estado
+al color ni a la asociación: el DER no los define. La pareja no se puede repetir.
+
+Se conservan los nombres del DDL: `PK_TELAS`, `UQ_TELAS_1`, `CK_TELAS_1`,
+`CK_TELAS_2`, `PK_COLORES`, `UQ_COLORES_1`, `PK_TELA_COLOR`,
+`FK_TELA_COLOR_1`, `FK_TELA_COLOR_2` e `IX_TELA_COLOR_2`.
+El último índice cubre `ID_COLOR`; la PK compuesta ya comienza por `ID_TELA`.
+Las FK impiden referencias inexistentes y borrados de telas o colores asociados,
+sin borrado en cascada.
+
+La unicidad se aplica directamente sobre `NOMBRE`, como en el DER. No se añaden
+normalización de mayúsculas/espacios ni restricciones de ancho positivo que el
+contrato de referencia no contiene. Esas reglas requieren una decisión funcional
+posterior.
+
+## Integración
+
+Reutilizar `backend/src/database/database.options.ts`, el DataSource, el registro
+`migrations` y la instancia Oracle existentes. Mantener `synchronize: false`.
+Registrar las entidades con propiedades en español y utilizar los repositorios
+TypeORM mediante `TypeOrmModule.forFeature`, siguiendo la arquitectura de `main`.
+
+La referencia describe seguridad con prefijo `MF_`, pero `main` usa `USERS`,
+`ROLES` y `PERMISSIONS`. P01 no modifica ni recrea esas tablas, sus asociaciones
+o sesiones, ni las variantes `MF_*` si existen en el ambiente.
+
+La migración provisional `1795219200000-create-fabrics.ts` crea `MF_FABRICS`
+y `MF_FABRIC_COLORS`, y no cumple este contrato. Antes de reemplazarla se debe
+consultar el historial y las tablas del ambiente. Si ya fue aplicada o contiene
+datos, corresponde una migración de transición; no se borran datos ni se cambia
+el historial para hacerla coincidir.
+
+## Bloques de trabajo
+
+1. Documentar el contrato del DER en esta SPEC.
+2. Adecuar la migración y su reversión al contrato, verificando el estado previo.
+3. Incorporar entidades y repositorios usando la configuración compartida.
+4. Validar en Oracle y documentar los resultados.
+
+## Validación prevista
+
+En un esquema de prueba aislado, ejecutar la migración y comprobar columnas,
+PK, FK, restricciones e índices. Probar una tela con varios colores y un color
+compartido entre telas. Rechazar nombres duplicados, parejas repetidas,
+referencias inexistentes, unidades distintas de M/KG y estados distintos de Y/N.
+Comprobar que el ancho nulo es válido.
+
+Revertir primero `TELA_COLOR`, luego `COLORES` y `TELAS`, y volver a ejecutar.
+Comparar antes y después la estructura y los datos de seguridad para verificar
+que no se alteraron. La reversión elimina los datos de P01; se prueba únicamente
+con datos descartables. Oracle confirma el DDL implícitamente, por lo que un fallo
+parcial requiere inspección antes de reintentar.
+
+La validación en Oracle queda pendiente de los siguientes bloques.
