@@ -1,0 +1,12 @@
+<header class="cabecera">
+  <a class="marca" routerLink="/">MonkyForce</a>
+  <div class="cuenta">
+    <span class="usuario">{{ sesion.usuario()?.loginName }}</span>
+    <button type="button" (click)="salir()" [disabled]="sesion.cerrandoSesion()">
+      {{ sesion.cerrandoSesion() ? 'Cerrando sesión…' : 'Cerrar sesión' }}
+    </button>
+  </div>
+</header>
+@if (errorSalida()) {
+  <p class="aviso-error error-salida" role="alert">{{ errorSalida() }}</p>
+}
