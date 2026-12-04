@@ -26,6 +26,12 @@ monkyforce/
 - npm.
 - Docker Desktop con el motor iniciado.
 
+En Windows, Docker Desktop necesita virtualización habilitada en BIOS/UEFI
+(Intel VT-x o AMD SVM) y el motor WSL 2. Si informa `no virtualization available`,
+habilitarla y reiniciar Windows antes de levantar Oracle.
+
+Docker se utiliza para Oracle; backend y frontend se ejecutan con npm.
+
 ## Instalación
 
 Clonar el repositorio:
@@ -53,6 +59,19 @@ cp .env.example .env
 ```
 
 El archivo `.env` es local y no se sube al repositorio.
+
+Configurar también `JWT_SECRET` con un valor aleatorio de al menos 32 bytes
+para que el backend pueda arrancar. Se puede generar uno con:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64'))"
+```
+
+Validar la configuración sin mostrar contraseñas:
+
+```bash
+docker compose config --quiet
+```
 
 Levantar Oracle:
 
@@ -84,6 +103,51 @@ Datos de conexión para DBeaver o SQL Developer:
 El script `crear-schema.sh` prepara el usuario/esquema de la aplicación en cada arranque. Los datos se conservan en el volumen `oracle-data`.
 
 ## Backend
+
+### Telas y colores
+
+El contrato de P01 está en la [SPEC de telas y colores](docs/specs/telas-colores.md).
+La migración crea TELAS, COLORES y TELA_COLOR según el DER v0.2.
+Reutiliza la conexión y el historial de TypeORM. No modifica tablas de seguridad.
+No se ejecutan migraciones al iniciar el backend.
+
+Desde backend/, con Oracle iniciado y el .env configurado:
+
+~~~bash
+npm run migration:show
+npm run migration:run
+npm run migration:show
+~~~
+
+Estos comandos incluyen todas las migraciones pendientes del proyecto.
+Para revertir la última migración ejecutada, en un esquema descartable:
+
+~~~bash
+npm run migration:revert
+~~~
+
+La última migración puede ser de otra funcionalidad: revisar antes el historial.
+La reversión de P01 elimina TELA_COLOR, COLORES y TELAS, en ese orden,
+incluidos sus datos. Oracle confirma el DDL implícitamente; ante un fallo parcial,
+revisar tablas e historial antes de reintentar.
+
+Se rechazan tablas de telas preexistentes, incluidas MF_FABRICS y
+MF_FABRIC_COLORS. No se borran ni se convierten automáticamente.
+Las entidades Tela, Color y TelaColor están en backend/src/telas/.
+TelasModule registra y exporta sus repositorios TypeORM para inyectarlos con
+@InjectRepository. Usa la conexión compartida y mantiene synchronize desactivado.
+
+Para repetir la validación de P01 en Oracle, desde backend/:
+
+```bash
+npm run test:telas:oracle
+```
+
+Usa APP_DB_CONNECT_STRING y ORACLE_PWD del .env para conectar como SYSTEM.
+Crea un usuario temporal, aplica las migraciones de seguridad y prueba P01
+sin modificar el esquema de la aplicación. El usuario se elimina al terminar,
+incluso si falla una comprobación. Los cinco mensajes de tablas preexistentes
+son rechazos esperados; el resultado final debe indicar OK y salir con código 0.
 
 En una terminal:
 
