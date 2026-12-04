@@ -1,0 +1,29 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.estructura {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  flex: 1;
+}
+.contenido {
+  width: 100%;
+  min-width: 0;
+  max-width: 1200px;
+  padding: 40px;
+  margin: 0 auto;
+}
+@media (max-width: 760px) {
+  .estructura {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .contenido {
+    padding: 28px 20px;
+  }
+}

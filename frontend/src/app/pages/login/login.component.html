@@ -1,0 +1,68 @@
+<main class="acceso">
+  <header class="presentacion">
+    <h1><a class="marca" routerLink="/">MonkyForce</a></h1>
+    <p class="bienvenida">Bienvenido</p>
+  </header>
+
+  <section class="tarjeta" aria-labelledby="titulo-login">
+    <h2 id="titulo-login">Iniciar sesión</h2>
+    <p class="indicacion">Ingresá con tu usuario y contraseña.</p>
+
+    @if (sesion.errorConexion()) {
+      <p class="aviso-error" role="alert">{{ sesion.errorConexion() }}</p>
+    }
+
+    <form [formGroup]="formulario" (ngSubmit)="ingresar()">
+      <div class="campo">
+        <label for="usuario">Usuario</label>
+        <input
+          id="usuario"
+          formControlName="nombreUsuario"
+          autocomplete="username"
+          maxlength="100"
+          required
+          [readOnly]="ingresando()"
+          [attr.aria-invalid]="
+            formulario.controls.nombreUsuario.touched && formulario.controls.nombreUsuario.invalid
+          "
+          aria-describedby="error-usuario"
+        />
+        <span id="error-usuario" class="error-campo">
+          @if (
+            formulario.controls.nombreUsuario.touched && formulario.controls.nombreUsuario.invalid
+          ) {
+            Ingresá tu usuario.
+          }
+        </span>
+      </div>
+      <div class="campo">
+        <label for="clave">Contraseña</label>
+        <input
+          id="clave"
+          type="password"
+          formControlName="clave"
+          autocomplete="current-password"
+          maxlength="1024"
+          required
+          [readOnly]="ingresando()"
+          [attr.aria-invalid]="
+            formulario.controls.clave.touched && formulario.controls.clave.invalid
+          "
+          aria-describedby="error-clave"
+        />
+        <span id="error-clave" class="error-campo">
+          @if (formulario.controls.clave.touched && formulario.controls.clave.invalid) {
+            Ingresá tu contraseña.
+          }
+        </span>
+      </div>
+
+      @if (errorAcceso()) {
+        <p class="aviso-error" role="alert">{{ errorAcceso() }}</p>
+      }
+      <button class="boton-principal" type="submit" [disabled]="ingresando()">
+        {{ ingresando() ? 'Ingresando…' : 'Ingresar' }}
+      </button>
+    </form>
+  </section>
+</main>
