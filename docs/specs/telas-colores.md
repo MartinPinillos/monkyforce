@@ -163,3 +163,35 @@ Errores: 400 para datos/IDs inválidos o campos desconocidos, 401 sin sesión,
 La base resuelve la unicidad también ante escrituras concurrentes.
 `npm run test:telas:oracle` incluye pruebas HTTP de esta API usando la base
 temporal y la autenticación real; no modifica el esquema de la aplicación.
+
+## KAN-33 — Colores por tela
+
+Usa la misma autenticación y protección de origen que KAN-32.
+
+| Método | Ruta | Resultado |
+|---|---|---|
+| GET | `/api/colores` | Catálogo compartido, ordenado por nombre e ID |
+| GET | `/api/colores/:idColor` | Un color |
+| POST | `/api/colores` | Crea un color con `{ "nombre": "Rojo" }` (201) |
+| PATCH | `/api/colores/:idColor` | Cambia el nombre en el catálogo compartido |
+| DELETE | `/api/colores/:idColor` | Elimina un color sin asociaciones (204) |
+| GET | `/api/telas/:idTela/colores` | Colores habilitados para esa tela |
+| POST | `/api/telas/:idTela/colores/:idColor` | Asigna un color existente, sin cuerpo (201) |
+| DELETE | `/api/telas/:idTela/colores/:idColor` | Quita solo la asociación (204) |
+
+Nombre obligatorio, no vacío, hasta 40 caracteres, único según el DER.
+Renombrar un color actualiza su nombre para todas las telas que lo comparten.
+Quitar una asociación conserva el catálogo y las asociaciones de otras telas.
+Una asociación duplicada o un color aún asociado devuelve 409. Una tela,
+color o asociación inexistente devuelve 404; un ID o cuerpo inválido, 400.
+Las telas inactivas conservan sus colores y permiten gestionar asociaciones.
+No hay estado propio en colores ni asociaciones, conforme al DER.
+
+Las pruebas HTTP de `npm run test:telas:oracle` cubren catálogo, nombres
+duplicados, validación, asociación concurrente, colores compartidos, cambio
+de nombre, baja de tela con asociaciones y eliminación restringida de colores.
+
+Validación del 06/12/2026: compilación, ESLint del módulo, test unitario existente
+y suite Oracle con ambas APIs correctos. Se probó con autenticación real en
+un esquema temporal, eliminado al finalizar. No se aplicaron migraciones al
+esquema de la aplicación. Continúa sin verificarse Oracle 19c.

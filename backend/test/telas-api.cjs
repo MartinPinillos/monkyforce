@@ -76,6 +76,7 @@ module.exports = async function verificarApi(opciones) {
       .expect(200);
     assert.equal(alta.body.activa, 'Y');
     assert.equal(alta.body.anchoReferenciaCm, null);
+    await require('./colores-api.cjs')(http, consultar, tela.idTela);
     console.log(
       'OK: API de telas, sesión, origen, validaciones, duplicados, baja y reactivación.',
     );

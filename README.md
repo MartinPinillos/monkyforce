@@ -137,13 +137,19 @@ Las entidades Tela, Color y TelaColor están en backend/src/telas/.
 TelasModule registra y exporta sus repositorios TypeORM para inyectarlos con
 @InjectRepository. Usa la conexión compartida y mantiene synchronize desactivado.
 
-Para repetir la validación de P01 en Oracle, desde backend/:
+KAN-32 y KAN-33 agregan `/api/telas`, `/api/colores` y
+`/api/telas/:idTela/colores`. Requieren sesión; las escrituras también requieren
+el origen `WEB_APP`. La baja de telas es lógica y quitar un color de una tela
+conserva el catálogo compartido. Rutas, cuerpos y errores están en la SPEC.
+
+Para repetir la validación de P01 y las APIs en Oracle, desde backend/:
 
 ```bash
 npm run test:telas:oracle
 ```
 
-Usa APP_DB_CONNECT_STRING y ORACLE_PWD del .env para conectar como SYSTEM.
+Usa APP_DB_CONNECT_STRING y ORACLE_PWD del .env para conectar como SYSTEM,
+y JWT_SECRET para probar la autenticación real de las APIs.
 Crea un usuario temporal, aplica las migraciones de seguridad y prueba P01
 sin modificar el esquema de la aplicación. El usuario se elimina al terminar,
 incluso si falla una comprobación. Los cinco mensajes de tablas preexistentes
