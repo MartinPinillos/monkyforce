@@ -44,7 +44,8 @@ async function verificar() {
       'INSERT INTO ROLE_PERMISSIONS (ROLE_ID, PERMISSION_ID) VALUES (100, 100)',
     );
     await base.query(
-      "INSERT INTO AUTH_SESSIONS (ID, USER_ID, REFRESH_TOKEN_HASH, EXPIRES_AT) VALUES ('sesion-prueba', 100, 'hash-prueba', SYSTIMESTAMP)",
+      "INSERT INTO AUTH_SESSIONS (ID, USER_ID, REFRESH_TOKEN_HASH, EXPIRES_AT) VALUES ('sesion-prueba', 100, 'hash-prueba', :1)",
+      [new Date(Date.now() + 3600000)],
     );
     for (const tabla of ['MF_USERS', 'MF_ROLES', 'MF_PERMISSIONS']) {
       await base.query(
@@ -233,6 +234,8 @@ async function verificar() {
         sql,
       );
     }
+    assert.deepEqual(await capturarSeguridad(), seguridad);
+    await require('./telas-api.cjs')(base.options);
     assert.deepEqual(await capturarSeguridad(), seguridad);
     await base.undoLastMigration();
     assert.equal(

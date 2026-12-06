@@ -2,8 +2,9 @@
 
 ## Alcance
 
-Crear la persistencia de telas y sus colores habilitados mediante una migración
-TypeORM reversible, con entidades y repositorios. No incluye endpoints ni pantallas.
+El alcance original P01 fue crear la persistencia de telas y sus colores habilitados mediante una migración
+TypeORM reversible, con entidades y repositorios. Ese alcance no incluía endpoints ni pantallas.
+KAN-32 y KAN-33 agregan la API sobre esa persistencia.
 
 El contrato toma como referencia el DER v0.2 entregado para esta tarea:
 `01_maestros.mmd`, el diccionario de `LEEME_DER.md` y las definiciones de
@@ -135,3 +136,30 @@ Una segunda ejecución sin cambios no aplicó ninguna migración adicional.
 El usuario temporal se eliminó al finalizar. La migración no se aplicó al
 esquema de la aplicación. La compatibilidad con Oracle 19c no se ejecutó:
 la instancia disponible es Oracle Free 23.26.3.0.
+
+## KAN-32 — API de telas
+
+Todas las rutas requieren la sesión existente (`mf_access`). Las escrituras
+requieren el origen configurado en `WEB_APP`, igual que autenticación.
+No se agregan permisos nuevos al catálogo: se requiere un usuario autenticado.
+
+| Método | Ruta | Resultado |
+|---|---|---|
+| GET | `/api/telas` | Todas las telas, incluidas inactivas, ordenadas por nombre e ID |
+| GET | `/api/telas/:idTela` | Una tela |
+| POST | `/api/telas` | Alta, devuelve la tela con ID (201) |
+| PATCH | `/api/telas/:idTela` | Modificación parcial, devuelve la tela |
+| DELETE | `/api/telas/:idTela` | Baja lógica (`activa: N`), sin contenido (204) |
+
+Alta: `nombre` y `unidadMedida` (M/KG) obligatorios;
+`anchoReferenciaCm` opcional, número de hasta tres decimales o null;
+`activa` opcional (Y/N, predeterminado Y). PATCH admite esos mismos campos
+y exige al menos uno. `activa: Y` permite reactivar. La baja conserva relaciones
+y es idempotente. Se conserva la unicidad exacta del DER, sin normalizar nombres.
+Los nombres vacíos o compuestos solo de espacios se rechazan.
+
+Errores: 400 para datos/IDs inválidos o campos desconocidos, 401 sin sesión,
+403 para origen no autorizado, 404 para tela inexistente y 409 para duplicados.
+La base resuelve la unicidad también ante escrituras concurrentes.
+`npm run test:telas:oracle` incluye pruebas HTTP de esta API usando la base
+temporal y la autenticación real; no modifica el esquema de la aplicación.
