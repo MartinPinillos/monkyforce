@@ -1,5 +1,24 @@
 import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
 import { Tela } from './tela.entity';
+import type { BuscarTelasDto } from './telas.dto';
+
+export function validarBusquedaTelas(consulta: unknown): BuscarTelasDto {
+  const datos = validarObjeto(consulta, ['buscar', 'activa']);
+  const resultado: BuscarTelasDto = {};
+  if ('buscar' in datos) {
+    if (typeof datos.buscar !== 'string' || [...datos.buscar].length > 120) {
+      throw new BadRequestException('Búsqueda inválida: hasta 120 caracteres');
+    }
+    const buscar = datos.buscar.trim();
+    if (buscar) resultado.buscar = buscar;
+  }
+  if ('activa' in datos) {
+    if (datos.activa !== 'Y' && datos.activa !== 'N')
+      throw new BadRequestException('Activa: Y o N');
+    resultado.activa = datos.activa;
+  }
+  return resultado;
+}
 
 export function validarObjeto(
   body: unknown,

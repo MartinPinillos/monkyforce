@@ -6,6 +6,7 @@ import { TelaColor } from './tela-color.entity';
 import { TelasService } from './telas.service';
 import { validarNombre, validarObjeto } from './telas.validation';
 import { traducirErrorMaestro } from './maestros-error';
+import type { CrearColorDto, ModificarColorDto } from './telas.dto';
 
 @Injectable()
 export class ColoresService {
@@ -26,8 +27,8 @@ export class ColoresService {
     return color;
   }
 
-  async crear(body: unknown): Promise<Color> {
-    const nombre = validarNombre(validarObjeto(body, ['nombre']).nombre, 40);
+  async crear(dto: CrearColorDto): Promise<Color> {
+    const nombre = validarNombre(validarObjeto(dto, ['nombre']).nombre, 40);
     try {
       return await this.colores.save(this.colores.create({ nombre }));
     } catch (error) {
@@ -35,8 +36,8 @@ export class ColoresService {
     }
   }
 
-  async modificar(idColor: number, body: unknown): Promise<Color> {
-    const nombre = validarNombre(validarObjeto(body, ['nombre']).nombre, 40);
+  async modificar(idColor: number, dto: ModificarColorDto): Promise<Color> {
+    const nombre = validarNombre(validarObjeto(dto, ['nombre']).nombre, 40);
     try {
       const resultado = await this.colores.update({ idColor }, { nombre });
       if (!resultado.affected) throw new NotFoundException('Color inexistente');
@@ -78,8 +79,12 @@ export class ColoresService {
 
   async quitar(idTela: number, idColor: number): Promise<void> {
     await this.telas.obtener(idTela);
-    const resultado = await this.asociaciones.delete({ idTela, idColor });
-    if (!resultado.affected)
-      throw new NotFoundException('Asociación inexistente');
+    try {
+      const resultado = await this.asociaciones.delete({ idTela, idColor });
+      if (!resultado.affected)
+        throw new NotFoundException('Asociación inexistente');
+    } catch (error) {
+      traducirErrorMaestro(error);
+    }
   }
 }

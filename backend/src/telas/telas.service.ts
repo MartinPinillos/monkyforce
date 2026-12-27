@@ -2,7 +2,12 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Tela } from './tela.entity';
-import { validarTela } from './telas.validation';
+import { validarBusquedaTelas, validarTela } from './telas.validation';
+import type {
+  BuscarTelasDto,
+  CrearTelaDto,
+  ModificarTelaDto,
+} from './telas.dto';
 import { traducirErrorMaestro } from './maestros-error';
 
 @Injectable()
@@ -11,8 +16,21 @@ export class TelasService {
     @InjectRepository(Tela) private readonly telas: Repository<Tela>,
   ) {}
 
-  listar(): Promise<Tela[]> {
-    return this.telas.find({ order: { nombre: 'ASC', idTela: 'ASC' } });
+  listar(consulta: BuscarTelasDto = {}): Promise<Tela[]> {
+    const { buscar, activa } = validarBusquedaTelas(consulta);
+    const listado = this.telas
+      .createQueryBuilder('tela')
+      .orderBy('tela.nombre', 'ASC')
+      .addOrderBy('tela.idTela', 'ASC');
+    if (buscar) {
+      // Buscar texto literal: %, _ y la propia barra no amplían el patrón LIKE.
+      const patron = buscar.toLowerCase().replace(/[\\%_]/g, '\\$&');
+      listado.andWhere("LOWER(tela.nombre) LIKE :buscar ESCAPE '\\'", {
+        buscar: `%${patron}%`,
+      });
+    }
+    if (activa) listado.andWhere('tela.activa = :activa', { activa });
+    return listado.getMany();
   }
 
   async obtener(idTela: number): Promise<Tela> {
@@ -21,8 +39,8 @@ export class TelasService {
     return tela;
   }
 
-  async crear(body: unknown): Promise<Tela> {
-    const datos = validarTela(body);
+  async crear(dto: CrearTelaDto): Promise<Tela> {
+    const datos = validarTela(dto);
     try {
       return await this.telas.save(
         this.telas.create({ activa: 'Y', anchoReferenciaCm: null, ...datos }),
@@ -32,8 +50,8 @@ export class TelasService {
     }
   }
 
-  async modificar(idTela: number, body: unknown): Promise<Tela> {
-    const datos = validarTela(body, true);
+  async modificar(idTela: number, dto: ModificarTelaDto): Promise<Tela> {
+    const datos = validarTela(dto, true);
     try {
       const resultado = await this.telas.update({ idTela }, datos);
       if (!resultado.affected) throw new NotFoundException('Tela inexistente');
