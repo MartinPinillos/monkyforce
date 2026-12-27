@@ -14,6 +14,11 @@ export const routes: Routes = [
     canActivateChild: [guardSesion],
     children: [
       { path: '', pathMatch: 'full', component: HomeComponent },
+      {
+        path: 'telas',
+        loadComponent: () =>
+          import('./pages/telas/telas.component').then((modulo) => modulo.TelasComponent),
+      },
       { path: 'acceso-denegado', component: AccesoDenegadoComponent },
     ],
   },

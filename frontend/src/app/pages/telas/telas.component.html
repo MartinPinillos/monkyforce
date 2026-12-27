@@ -1,0 +1,222 @@
+<header class="encabezado">
+  <div>
+    <h1>Telas</h1>
+    <p>Administrá las telas y sus datos de referencia.</p>
+  </div>
+  <button class="boton-principal" type="button" [disabled]="ocupado()" (click)="nuevaTela()">
+    Nueva tela
+  </button>
+</header>
+
+@if (aviso()) {
+  <p class="aviso-exito" role="status">{{ aviso() }}</p>
+}
+@if (errorListado()) {
+  <p class="aviso-error" role="alert">{{ errorListado() }}</p>
+}
+
+<section class="tarjeta" aria-label="Listado de telas" [attr.aria-busy]="cargando()">
+  <div class="filtros">
+    <div class="campo busqueda">
+      <label for="buscar-tela">Buscar por nombre</label>
+      <input
+        id="buscar-tela"
+        type="search"
+        placeholder="Nombre de la tela"
+        [value]="busqueda()"
+        (input)="busqueda.set($any($event.target).value)"
+      />
+    </div>
+    <div class="campo">
+      <label for="estado-tela">Estado</label>
+      <select id="estado-tela" [value]="estado()" (change)="estado.set($any($event.target).value)">
+        <option value="todas">Todas</option>
+        <option value="Y">Activas</option>
+        <option value="N">Inactivas</option>
+      </select>
+    </div>
+    <button class="boton-secundario" type="button" [disabled]="ocupado()" (click)="cargarTelas()">
+      Actualizar
+    </button>
+  </div>
+
+  @if (cargando()) {
+    <p class="estado-listado" role="status">Cargando telas…</p>
+  } @else if (telasVisibles().length) {
+    <div class="tabla-contenedor" tabindex="0" role="region" aria-label="Tabla de telas">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Nombre</th>
+            <th scope="col">Unidad</th>
+            <th scope="col">Ancho de referencia</th>
+            <th scope="col">Estado</th>
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (tela of telasVisibles(); track tela.idTela) {
+            <tr>
+              <th scope="row">{{ tela.nombre }}</th>
+              <td>{{ tela.unidadMedida === 'M' ? 'Metros' : 'Kilogramos' }}</td>
+              <td>
+                {{
+                  tela.anchoReferenciaCm === null
+                    ? 'Sin definir'
+                    : (tela.anchoReferenciaCm | number: '1.0-3') + ' cm'
+                }}
+              </td>
+              <td>
+                <span class="estado" [class.inactiva]="tela.activa === 'N'">{{
+                  tela.activa === 'Y' ? 'Activa' : 'Inactiva'
+                }}</span>
+              </td>
+              <td>
+                <div class="acciones">
+                  <button
+                    type="button"
+                    [disabled]="ocupado()"
+                    [attr.aria-label]="'Ver ' + tela.nombre"
+                    (click)="abrirTela(tela, 'detalle')"
+                  >
+                    Ver
+                  </button>
+                  <button
+                    type="button"
+                    [disabled]="ocupado()"
+                    [attr.aria-label]="'Editar ' + tela.nombre"
+                    (click)="abrirTela(tela, 'edicion')"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    [disabled]="ocupado()"
+                    [attr.aria-label]="
+                      (tela.activa === 'Y' ? 'Desactivar ' : 'Activar ') + tela.nombre
+                    "
+                    (click)="cambiarEstado(tela)"
+                  >
+                    {{
+                      cambiandoEstado() === tela.idTela
+                        ? 'Guardando…'
+                        : tela.activa === 'Y'
+                          ? 'Desactivar'
+                          : 'Activar'
+                    }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="cantidad" role="status">{{ telasVisibles().length }} de {{ telas().length }} telas</p>
+  } @else if (!errorListado()) {
+    <p class="estado-listado" role="status">
+      {{
+        telas().length
+          ? 'No hay telas que coincidan con la búsqueda.'
+          : 'Todavía no hay telas registradas.'
+      }}
+    </p>
+  }
+  @if (consultando()) {
+    <p class="cantidad" role="status">Consultando tela…</p>
+  }
+</section>
+
+<dialog #editor aria-labelledby="titulo-formulario" (cancel)="cerrarFormulario($event)">
+  <div class="encabezado-formulario">
+    <h2 id="titulo-formulario">{{ tituloFormulario() }}</h2>
+    <button
+      class="cerrar"
+      type="button"
+      aria-label="Cerrar formulario"
+      [disabled]="guardando()"
+      (click)="cerrarFormulario()"
+    >
+      ×
+    </button>
+  </div>
+  @if (modo() === 'detalle') {
+    <p class="detalle-estado">
+      Estado: {{ seleccionada()?.activa === 'Y' ? 'Activa' : 'Inactiva' }}
+    </p>
+  }
+  <form [formGroup]="formulario" (ngSubmit)="guardar()" [attr.aria-busy]="guardando()">
+    <fieldset [disabled]="guardando() || modo() === 'detalle'">
+      <div class="campo">
+        <label for="nombre-tela">Nombre</label>
+        <input
+          id="nombre-tela"
+          formControlName="nombre"
+          required
+          autofocus
+          [attr.aria-invalid]="
+            formulario.controls.nombre.touched && formulario.controls.nombre.invalid
+          "
+          aria-describedby="error-nombre"
+        />
+        <span id="error-nombre" class="error-campo">
+          @if (
+            modo() !== 'detalle' &&
+            formulario.controls.nombre.touched &&
+            formulario.controls.nombre.invalid
+          ) {
+            Ingresá un nombre de hasta 120 caracteres.
+          }
+        </span>
+      </div>
+      <div class="campo">
+        <label for="unidad-tela">Unidad de medida</label>
+        <select id="unidad-tela" formControlName="unidadMedida" required>
+          <option value="M">Metros (M)</option>
+          <option value="KG">Kilogramos (KG)</option>
+        </select>
+      </div>
+      <div class="campo">
+        <label for="ancho-tela">Ancho de referencia (cm, opcional)</label>
+        <input
+          id="ancho-tela"
+          type="number"
+          step="0.001"
+          formControlName="anchoReferenciaCm"
+          [attr.aria-invalid]="
+            formulario.controls.anchoReferenciaCm.touched &&
+            formulario.controls.anchoReferenciaCm.invalid
+          "
+          aria-describedby="error-ancho"
+        />
+        <span id="error-ancho" class="error-campo">
+          @if (
+            modo() !== 'detalle' &&
+            formulario.controls.anchoReferenciaCm.touched &&
+            formulario.controls.anchoReferenciaCm.invalid
+          ) {
+            Ingresá un número de hasta 13 enteros y 3 decimales.
+          }
+        </span>
+      </div>
+    </fieldset>
+    @if (errorFormulario()) {
+      <p class="aviso-error" role="alert">{{ errorFormulario() }}</p>
+    }
+    <div class="pie-formulario">
+      <button
+        class="boton-secundario"
+        type="button"
+        [disabled]="guardando()"
+        (click)="cerrarFormulario()"
+      >
+        {{ modo() === 'detalle' ? 'Cerrar' : 'Cancelar' }}
+      </button>
+      @if (modo() !== 'detalle') {
+        <button class="boton-principal" type="submit" [disabled]="guardando()">
+          {{ guardando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+      }
+    </div>
+  </form>
+</dialog>
