@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { entorno } from '../../../environments/environment';
 import { AuthService } from '../../core/auth/auth.service';
-import { PERMISOS_TELAS } from '../../core/auth/permisos';
+import { PERMISOS_COLORES, PERMISOS_TELAS } from '../../core/auth/permisos';
 import { Tela } from './tela';
 import { TelasComponent } from './telas.component';
 
@@ -335,6 +335,34 @@ describe('TelasComponent', () => {
     await esperarRespuesta();
     expect(pantalla.querySelector('dialog')!.open).toBe(true);
     expect(pantalla.querySelector('dialog button[type="submit"]')).toBeNull();
+    expect(pantalla.querySelector('app-tela-colores')).toBeNull();
+    controladorHttp.expectNone(`${ruta}/2/colores`);
+    controladorHttp.expectNone(`${entorno.urlApi}/colores`);
+  });
+
+  it('integra los colores de cada tela con permisos propios y no los incluye en el alta', async () => {
+    await cargarListado();
+    permisos.set([
+      PERMISOS_TELAS.consultar, PERMISOS_TELAS.crear,
+      PERMISOS_COLORES.consultar, PERMISOS_TELAS.asignarColor,
+    ]);
+    componente.detectChanges();
+    pulsar('Ver');
+    controladorHttp.expectOne(`${ruta}/2`).flush(telas[1]);
+    await Promise.resolve();
+    componente.detectChanges();
+    controladorHttp.expectOne(`${ruta}/2/colores`).flush([{ idColor: 1, nombre: 'Azul' }]);
+    controladorHttp.expectOne(`${entorno.urlApi}/colores`).flush([{ idColor: 1, nombre: 'Azul' }]);
+    await Promise.resolve();
+    await Promise.resolve();
+    await esperarRespuesta();
+    expect(pantalla.querySelector('app-tela-colores')?.textContent).toContain('Azul');
+    expect(pantalla.querySelector('app-tela-colores')?.textContent).toContain('Asignar color');
+    pulsar('Cerrar');
+    expect(pantalla.querySelector('app-tela-colores')).toBeNull();
+    pulsar('Nueva tela');
+    expect(pantalla.querySelector('app-tela-colores')).toBeNull();
+    controladorHttp.expectNone(`${entorno.urlApi}/colores`);
   });
 
   it('no envía el formulario si se pierde el permiso mientras está abierto', async () => {

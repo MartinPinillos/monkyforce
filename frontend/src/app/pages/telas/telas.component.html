@@ -157,7 +157,7 @@
       class="cerrar"
       type="button"
       aria-label="Cerrar formulario"
-      [disabled]="guardando()"
+      [disabled]="guardando() || coloresOcupados()"
       (click)="cerrarFormulario()"
     >
       ×
@@ -169,7 +169,7 @@
     </p>
   }
   <form [formGroup]="formulario" (ngSubmit)="guardar()" [attr.aria-busy]="guardando()">
-    <fieldset [disabled]="guardando() || !puedeGuardar()">
+    <fieldset [disabled]="guardando() || coloresOcupados() || !puedeGuardar()">
       <div class="campo">
         <label for="nombre-tela">Nombre</label>
         <input
@@ -230,16 +230,21 @@
       <button
         class="boton-secundario"
         type="button"
-        [disabled]="guardando()"
+        [disabled]="guardando() || coloresOcupados()"
         (click)="cerrarFormulario()"
       >
         {{ modo() === 'detalle' ? 'Cerrar' : 'Cancelar' }}
       </button>
       @if (puedeGuardar()) {
-        <button class="boton-principal" type="submit" [disabled]="guardando()">
+        <button class="boton-principal" type="submit" [disabled]="guardando() || coloresOcupados()">
           {{ guardando() ? 'Guardando…' : 'Guardar' }}
         </button>
       }
     </div>
   </form>
+  @if (seleccionada(); as tela) {
+    @if (puedeConsultarColores()) {
+      <app-tela-colores [idTela]="tela.idTela" [bloqueado]="guardando()" />
+    }
+  }
 </dialog>

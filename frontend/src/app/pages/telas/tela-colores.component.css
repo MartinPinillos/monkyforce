@@ -1,0 +1,106 @@
+:host {
+  display: block;
+  margin-top: 24px;
+}
+section {
+  border-top: 1px solid var(--borde);
+  padding-top: 20px;
+}
+header,
+.acciones,
+li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+header,
+li {
+  justify-content: space-between;
+}
+h3,
+h4 {
+  margin: 0;
+}
+h3 {
+  font-size: 17px;
+}
+h4 {
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+ul {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--borde);
+  font-size: 14px;
+}
+li span {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.catalogo {
+  padding: 16px;
+  border: 1px solid var(--borde);
+  border-radius: 7px;
+}
+label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+input,
+select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--borde);
+  border-radius: 7px;
+  font: inherit;
+  background: #fff;
+  color: var(--texto);
+}
+button {
+  padding: 8px 10px;
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--acento);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+button:hover:not(:disabled) {
+  background: #e8f3ef;
+}
+.acciones,
+form button {
+  margin-top: 10px;
+}
+form {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--borde);
+}
+p {
+  font-size: 13px;
+}
+.ayuda,
+.vacio {
+  color: var(--texto-secundario);
+}
+.exito {
+  color: #24573e;
+  background: #edf7f1;
+  padding: 10px;
+  border-radius: 6px;
+}
