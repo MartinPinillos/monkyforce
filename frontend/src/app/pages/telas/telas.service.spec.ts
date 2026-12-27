@@ -57,6 +57,29 @@ describe('TelasService', () => {
     expect((await modificacion).anchoReferenciaCm).toBe(150.125);
   });
 
+  it('envía búsqueda y estado a la API con las cookies de sesión', async () => {
+    const consulta = servicio.listar({ buscar: '  100%_A\\B + algodón  ', activa: 'N' });
+    const peticion = controladorHttp.expectOne((actual) => actual.url === ruta);
+    expect(peticion.request.params.get('buscar')).toBe('100%_A\\B + algodón');
+    expect(peticion.request.params.get('activa')).toBe('N');
+    expect(peticion.request.withCredentials).toBe(true);
+    const direccion = new URL(peticion.request.urlWithParams, 'http://localhost');
+    expect(direccion.searchParams.get('buscar')).toBe('100%_A\\B + algodón');
+    peticion.flush([]);
+    expect(await consulta).toEqual([]);
+  });
+
+  it('omite el texto vacío y no conserva filtros de una consulta anterior', async () => {
+    const filtrada = servicio.listar({ buscar: 'Jersey', activa: 'Y' });
+    controladorHttp.expectOne((actual) => actual.url === ruta).flush([tela]);
+    await filtrada;
+    const completa = servicio.listar({ buscar: '  ' });
+    const peticion = controladorHttp.expectOne(ruta);
+    expect(peticion.request.params.keys()).toEqual([]);
+    peticion.flush([tela]);
+    await completa;
+  });
+
   it('usa baja lógica y permite reactivar con el contrato propuesto', async () => {
     const baja = servicio.desactivar(1);
     const peticionBaja = controladorHttp.expectOne(`${ruta}/1`);

@@ -1,16 +1,20 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { entorno } from '../../../environments/environment';
-import { DatosTela, Tela } from './tela';
+import { DatosTela, FiltrosTelas, Tela } from './tela';
 
 @Injectable({ providedIn: 'root' })
 export class TelasService {
   private readonly clienteHttp = inject(HttpClient);
   private readonly ruta = `${entorno.urlApi}/telas`;
 
-  listar(): Promise<Tela[]> {
-    return firstValueFrom(this.clienteHttp.get<Tela[]>(this.ruta));
+  listar(filtros: FiltrosTelas = {}): Promise<Tela[]> {
+    let parametros = new HttpParams();
+    const buscar = filtros.buscar?.trim();
+    if (buscar) parametros = parametros.set('buscar', buscar);
+    if (filtros.activa) parametros = parametros.set('activa', filtros.activa);
+    return firstValueFrom(this.clienteHttp.get<Tela[]>(this.ruta, { params: parametros }));
   }
 
   obtener(idTela: number): Promise<Tela> {

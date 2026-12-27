@@ -3,9 +3,11 @@
     <h1>Telas</h1>
     <p>Administrá las telas y sus datos de referencia.</p>
   </div>
-  <button class="boton-principal" type="button" [disabled]="ocupado()" (click)="nuevaTela()">
-    Nueva tela
-  </button>
+  @if (puedeCrear()) {
+    <button class="boton-principal" type="button" [disabled]="ocupado()" (click)="nuevaTela()">
+      Nueva tela
+    </button>
+  }
 </header>
 
 @if (aviso()) {
@@ -16,29 +18,44 @@
 }
 
 <section class="tarjeta" aria-label="Listado de telas" [attr.aria-busy]="cargando()">
-  <div class="filtros">
+  <form class="filtros" (submit)="cargarTelas($event)">
     <div class="campo busqueda">
       <label for="buscar-tela">Buscar por nombre</label>
       <input
         id="buscar-tela"
         type="search"
         placeholder="Nombre de la tela"
+        maxlength="120"
+        [disabled]="ocupado()"
         [value]="busqueda()"
         (input)="busqueda.set($any($event.target).value)"
       />
     </div>
     <div class="campo">
       <label for="estado-tela">Estado</label>
-      <select id="estado-tela" [value]="estado()" (change)="estado.set($any($event.target).value)">
+      <select
+        id="estado-tela"
+        [value]="estado()"
+        [disabled]="ocupado()"
+        (change)="estado.set($any($event.target).value)"
+      >
         <option value="todas">Todas</option>
         <option value="Y">Activas</option>
         <option value="N">Inactivas</option>
       </select>
     </div>
-    <button class="boton-secundario" type="button" [disabled]="ocupado()" (click)="cargarTelas()">
+    <button class="boton-principal" type="submit" [disabled]="ocupado() || !puedeConsultar()">
+      Buscar
+    </button>
+    <button
+      class="boton-secundario"
+      type="button"
+      [disabled]="ocupado() || !puedeConsultar()"
+      (click)="cargarTelas()"
+    >
       Actualizar
     </button>
-  </div>
+  </form>
 
   @if (cargando()) {
     <p class="estado-listado" role="status">Cargando telas…</p>
@@ -73,38 +90,44 @@
               </td>
               <td>
                 <div class="acciones">
-                  <button
-                    type="button"
-                    [disabled]="ocupado()"
-                    [attr.aria-label]="'Ver ' + tela.nombre"
-                    (click)="abrirTela(tela, 'detalle')"
-                  >
-                    Ver
-                  </button>
-                  <button
-                    type="button"
-                    [disabled]="ocupado()"
-                    [attr.aria-label]="'Editar ' + tela.nombre"
-                    (click)="abrirTela(tela, 'edicion')"
-                  >
-                    Editar
-                  </button>
-                  <button
-                    type="button"
-                    [disabled]="ocupado()"
-                    [attr.aria-label]="
-                      (tela.activa === 'Y' ? 'Desactivar ' : 'Activar ') + tela.nombre
-                    "
-                    (click)="cambiarEstado(tela)"
-                  >
-                    {{
-                      cambiandoEstado() === tela.idTela
-                        ? 'Guardando…'
-                        : tela.activa === 'Y'
-                          ? 'Desactivar'
-                          : 'Activar'
-                    }}
-                  </button>
+                  @if (puedeConsultar()) {
+                    <button
+                      type="button"
+                      [disabled]="ocupado()"
+                      [attr.aria-label]="'Ver ' + tela.nombre"
+                      (click)="abrirTela(tela, 'detalle')"
+                    >
+                      Ver
+                    </button>
+                  }
+                  @if (puedeModificar()) {
+                    <button
+                      type="button"
+                      [disabled]="ocupado()"
+                      [attr.aria-label]="'Editar ' + tela.nombre"
+                      (click)="abrirTela(tela, 'edicion')"
+                    >
+                      Editar
+                    </button>
+                  }
+                  @if (puedeCambiarEstado(tela)) {
+                    <button
+                      type="button"
+                      [disabled]="ocupado()"
+                      [attr.aria-label]="
+                        (tela.activa === 'Y' ? 'Desactivar ' : 'Activar ') + tela.nombre
+                      "
+                      (click)="cambiarEstado(tela)"
+                    >
+                      {{
+                        cambiandoEstado() === tela.idTela
+                          ? 'Guardando…'
+                          : tela.activa === 'Y'
+                            ? 'Desactivar'
+                            : 'Activar'
+                      }}
+                    </button>
+                  }
                 </div>
               </td>
             </tr>
@@ -112,11 +135,11 @@
         </tbody>
       </table>
     </div>
-    <p class="cantidad" role="status">{{ telasVisibles().length }} de {{ telas().length }} telas</p>
+    <p class="cantidad" role="status">{{ telas().length }} telas encontradas</p>
   } @else if (!errorListado()) {
     <p class="estado-listado" role="status">
       {{
-        telas().length
+        hayFiltros()
           ? 'No hay telas que coincidan con la búsqueda.'
           : 'Todavía no hay telas registradas.'
       }}
@@ -146,7 +169,7 @@
     </p>
   }
   <form [formGroup]="formulario" (ngSubmit)="guardar()" [attr.aria-busy]="guardando()">
-    <fieldset [disabled]="guardando() || modo() === 'detalle'">
+    <fieldset [disabled]="guardando() || !puedeGuardar()">
       <div class="campo">
         <label for="nombre-tela">Nombre</label>
         <input
@@ -212,7 +235,7 @@
       >
         {{ modo() === 'detalle' ? 'Cerrar' : 'Cancelar' }}
       </button>
-      @if (modo() !== 'detalle') {
+      @if (puedeGuardar()) {
         <button class="boton-principal" type="submit" [disabled]="guardando()">
           {{ guardando() ? 'Guardando…' : 'Guardar' }}
         </button>

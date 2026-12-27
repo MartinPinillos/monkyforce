@@ -1,7 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { entorno } from '../../../environments/environment';
+import { AuthService } from '../../core/auth/auth.service';
+import { PERMISOS_TELAS } from '../../core/auth/permisos';
 import { Tela } from './tela';
 import { TelasComponent } from './telas.component';
 
@@ -10,15 +13,27 @@ describe('TelasComponent', () => {
   let controladorHttp: HttpTestingController;
   let pantalla: HTMLElement;
   const ruta = `${entorno.urlApi}/telas`;
+  const permisos = signal<string[]>([]);
   const telas: Tela[] = [
     { idTela: 1, nombre: 'Jersey', unidadMedida: 'M', anchoReferenciaCm: 150, activa: 'Y' },
     { idTela: 2, nombre: 'Frisa', unidadMedida: 'KG', anchoReferenciaCm: null, activa: 'N' },
   ];
 
   beforeEach(async () => {
+    permisos.set(Object.values(PERMISOS_TELAS));
     await TestBed.configureTestingModule({
       imports: [TelasComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        {
+          provide: AuthService,
+          useValue: {
+            tienePermisos: (requeridos: readonly string[]) =>
+              requeridos.every((permiso) => permisos().includes(permiso)),
+          },
+        },
+      ],
     }).compileComponents();
     controladorHttp = TestBed.inject(HttpTestingController);
     componente = TestBed.createComponent(TelasComponent);
@@ -68,7 +83,7 @@ describe('TelasComponent', () => {
 
   function guardar(): void {
     pantalla
-      .querySelector('form')!
+      .querySelector('dialog form')!
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     componente.detectChanges();
   }
@@ -77,15 +92,28 @@ describe('TelasComponent', () => {
     return [...pantalla.querySelectorAll('tbody tr')].map((fila) => fila.textContent ?? '');
   }
 
-  it('muestra carga, ordena las telas y combina búsqueda con estado', async () => {
+  it('envía los filtros al buscar y muestra los resultados de la API', async () => {
     expect(pantalla.textContent).toContain('Cargando telas');
     await cargarListado();
     expect(filas()[0]).toContain('Frisa');
     expect(filas()).toHaveLength(2);
     escribir('#buscar-tela', ' JER ');
+    escribir('#estado-tela', 'Y', 'change');
+    controladorHttp.expectNone((peticion) => peticion.url === ruta);
+    pulsar('Buscar');
+    const consulta = controladorHttp.expectOne((peticion) => peticion.url === ruta);
+    expect(consulta.request.params.get('buscar')).toBe('JER');
+    expect(consulta.request.params.get('activa')).toBe('Y');
+    consulta.flush([telas[0]]);
+    await esperarRespuesta();
     expect(filas()).toHaveLength(1);
     expect(filas()[0]).toContain('Jersey');
     escribir('#estado-tela', 'N', 'change');
+    pulsar('Buscar');
+    const inactivas = controladorHttp.expectOne((peticion) => peticion.url === ruta);
+    expect(inactivas.request.params.get('activa')).toBe('N');
+    inactivas.flush([]);
+    await esperarRespuesta();
     expect(filas()).toHaveLength(0);
     expect(pantalla.textContent).toContain('No hay telas que coincidan');
   });
@@ -131,6 +159,10 @@ describe('TelasComponent', () => {
     });
     expect(filas()).toHaveLength(2);
     peticion.flush({ ...telas[0], idTela: 3, nombre: 'Algodón', anchoReferenciaCm: null });
+    await Promise.resolve();
+    controladorHttp
+      .expectOne(ruta)
+      .flush([...telas, { ...telas[0], idTela: 3, nombre: 'Algodón' }]);
     await esperarRespuesta();
     expect(filas()).toHaveLength(3);
     expect(pantalla.querySelector('dialog')!.open).toBe(false);
@@ -182,6 +214,10 @@ describe('TelasComponent', () => {
       anchoReferenciaCm: 170.125,
     });
     peticion.flush({ ...telas[1], nombre: 'Frisa nueva', anchoReferenciaCm: 170.125 });
+    await Promise.resolve();
+    controladorHttp
+      .expectOne(ruta)
+      .flush([telas[0], { ...telas[1], nombre: 'Frisa nueva', anchoReferenciaCm: 170.125 }]);
     await esperarRespuesta();
     expect(filas()[0]).toContain('Frisa nueva');
     expect(filas()[0]).toContain('Inactiva');
@@ -203,6 +239,8 @@ describe('TelasComponent', () => {
     const peticionBaja = controladorHttp.expectOne(`${ruta}/1`);
     expect(peticionBaja.request.method).toBe('DELETE');
     peticionBaja.flush(null, { status: 204, statusText: 'No Content' });
+    await Promise.resolve();
+    controladorHttp.expectOne(ruta).flush([{ ...telas[0], activa: 'N' }, telas[1]]);
     await esperarRespuesta();
     expect(filas()).toHaveLength(2);
     expect(filas()[1]).toContain('Inactiva');
@@ -211,6 +249,8 @@ describe('TelasComponent', () => {
     const peticionAlta = controladorHttp.expectOne(`${ruta}/1`);
     expect(peticionAlta.request.body).toEqual({ activa: 'Y' });
     peticionAlta.flush(telas[0]);
+    await Promise.resolve();
+    controladorHttp.expectOne(ruta).flush(telas);
     await esperarRespuesta();
     expect(filas()[1]).toContain('Activa');
   });
@@ -226,5 +266,122 @@ describe('TelasComponent', () => {
     expect(filas()[1]).toContain('Activa');
     expect(pantalla.querySelector('[role="alert"]')?.textContent).toContain('No tenés permisos');
     expect(pantalla.textContent).not.toContain('detalle interno');
+  });
+
+  it.each([
+    { permisos: [], crear: false, editar: false, desactivar: false, activar: false },
+    {
+      permisos: ['telas:consultar'],
+      crear: false,
+      editar: false,
+      desactivar: false,
+      activar: false,
+    },
+    {
+      permisos: ['telas:consultar', 'telas:crear'],
+      crear: true,
+      editar: false,
+      desactivar: false,
+      activar: false,
+    },
+    {
+      permisos: ['telas:consultar', 'telas:modificar'],
+      crear: false,
+      editar: true,
+      desactivar: false,
+      activar: false,
+    },
+    {
+      permisos: ['telas:consultar', 'telas:desactivar'],
+      crear: false,
+      editar: false,
+      desactivar: true,
+      activar: false,
+    },
+    {
+      permisos: ['telas:consultar', 'telas:reactivar'],
+      crear: false,
+      editar: false,
+      desactivar: false,
+      activar: false,
+    },
+    {
+      permisos: ['telas:consultar', 'telas:modificar', 'telas:reactivar'],
+      crear: false,
+      editar: true,
+      desactivar: false,
+      activar: true,
+    },
+  ])('muestra solo las acciones permitidas para $permisos', async (caso) => {
+    await cargarListado();
+    permisos.set(caso.permisos);
+    componente.detectChanges();
+    const botones = [...pantalla.querySelectorAll('button')].map((boton) =>
+      boton.textContent?.trim(),
+    );
+    expect(botones.includes('Nueva tela')).toBe(caso.crear);
+    expect(botones.includes('Editar')).toBe(caso.editar);
+    expect(botones.includes('Desactivar')).toBe(caso.desactivar);
+    expect(botones.includes('Activar')).toBe(caso.activar);
+    expect(botones.includes('Ver')).toBe(caso.permisos.includes('telas:consultar'));
+  });
+
+  it('permite consultar el detalle a un usuario de solo lectura', async () => {
+    await cargarListado();
+    permisos.set(['telas:consultar']);
+    componente.detectChanges();
+    pulsar('Ver');
+    controladorHttp.expectOne(`${ruta}/2`).flush(telas[1]);
+    await esperarRespuesta();
+    expect(pantalla.querySelector('dialog')!.open).toBe(true);
+    expect(pantalla.querySelector('dialog button[type="submit"]')).toBeNull();
+  });
+
+  it('no envía el formulario si se pierde el permiso mientras está abierto', async () => {
+    await cargarListado();
+    pulsar('Nueva tela');
+    escribir('#nombre-tela', 'Algodón');
+    permisos.set(['telas:consultar']);
+    componente.detectChanges();
+    guardar();
+    expect(pantalla.querySelector('dialog button[type="submit"]')).toBeNull();
+    controladorHttp.expectNone((peticion) => peticion.method === 'POST');
+  });
+
+  it('conserva los filtros aplicados al desactivar y retira la tela de las activas', async () => {
+    await cargarListado();
+    escribir('#buscar-tela', 'Jersey');
+    escribir('#estado-tela', 'Y', 'change');
+    pulsar('Buscar');
+    controladorHttp.expectOne((peticion) => peticion.url === ruta).flush([telas[0]]);
+    await esperarRespuesta();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    pulsar('Desactivar');
+    controladorHttp.expectOne(`${ruta}/1`).flush(null, { status: 204, statusText: 'No Content' });
+    await Promise.resolve();
+    const recarga = controladorHttp.expectOne((peticion) => peticion.url === ruta);
+    expect(recarga.request.params.get('buscar')).toBe('Jersey');
+    expect(recarga.request.params.get('activa')).toBe('Y');
+    recarga.flush([]);
+    await esperarRespuesta();
+    expect(filas()).toHaveLength(0);
+    expect(pantalla.textContent).toContain('No hay telas que coincidan');
+  });
+
+  it('vuelve a consultar todas las telas al limpiar los filtros', async () => {
+    await cargarListado();
+    escribir('#buscar-tela', 'sin coincidencias');
+    pulsar('Buscar');
+    controladorHttp.expectOne((peticion) => peticion.url === ruta).flush([]);
+    await esperarRespuesta();
+    escribir('#buscar-tela', '');
+    pantalla
+      .querySelector('form.filtros')!
+      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    const consulta = controladorHttp.expectOne(ruta);
+    expect(consulta.request.params.keys()).toEqual([]);
+    consulta.flush(telas);
+    await esperarRespuesta();
+    expect(filas()).toHaveLength(2);
   });
 });

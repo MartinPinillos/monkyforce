@@ -2,7 +2,9 @@ import { DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
-import { DatosTela, Tela } from './tela';
+import { AuthService } from '../../core/auth/auth.service';
+import { PERMISOS_TELAS } from '../../core/auth/permisos';
+import { DatosTela, FiltrosTelas, Tela } from './tela';
 import { TelasService } from './telas.service';
 
 const validarNombre: ValidatorFn = (control) =>
@@ -29,12 +31,35 @@ const validarAncho: ValidatorFn = (control) => {
 })
 export class TelasComponent implements OnInit {
   private readonly servicio = inject(TelasService);
+  private readonly sesion = inject(AuthService);
   private readonly constructorFormulario = inject(FormBuilder);
   private readonly editor = viewChild.required<ElementRef<HTMLDialogElement>>('editor');
 
   protected readonly telas = signal<Tela[]>([]);
   protected readonly busqueda = signal('');
   protected readonly estado = signal('todas');
+  private readonly filtrosAplicados = signal<FiltrosTelas>({});
+  protected readonly hayFiltros = computed(
+    () => !!(this.filtrosAplicados().buscar || this.filtrosAplicados().activa),
+  );
+  protected readonly puedeConsultar = computed(() =>
+    this.sesion.tienePermisos([PERMISOS_TELAS.consultar]),
+  );
+  protected readonly puedeCrear = computed(
+    () => this.puedeConsultar() && this.sesion.tienePermisos([PERMISOS_TELAS.crear]),
+  );
+  protected readonly puedeModificar = computed(
+    () => this.puedeConsultar() && this.sesion.tienePermisos([PERMISOS_TELAS.modificar]),
+  );
+  protected readonly puedeDesactivar = computed(
+    () => this.puedeConsultar() && this.sesion.tienePermisos([PERMISOS_TELAS.desactivar]),
+  );
+  protected readonly puedeReactivar = computed(
+    () => this.puedeModificar() && this.sesion.tienePermisos([PERMISOS_TELAS.reactivar]),
+  );
+  protected readonly puedeGuardar = computed(() =>
+    this.modo() === 'alta' ? this.puedeCrear() : this.modo() === 'edicion' && this.puedeModificar(),
+  );
   protected readonly cargando = signal(false);
   protected readonly consultando = signal(false);
   protected readonly guardando = signal(false);
@@ -52,16 +77,11 @@ export class TelasComponent implements OnInit {
     if (this.modo() === 'detalle') return 'Detalle de tela';
     return this.modo() === 'edicion' ? 'Editar tela' : 'Nueva tela';
   });
-  protected readonly telasVisibles = computed(() => {
-    const busqueda = this.busqueda().trim().toLocaleLowerCase('es');
-    return this.telas()
-      .filter(
-        (tela) =>
-          tela.nombre.toLocaleLowerCase('es').includes(busqueda) &&
-          (this.estado() === 'todas' || tela.activa === this.estado()),
-      )
-      .sort((primera, segunda) => primera.nombre.localeCompare(segunda.nombre, 'es'));
-  });
+  protected readonly telasVisibles = computed(() =>
+    [...this.telas()].sort((primera, segunda) =>
+      primera.nombre.localeCompare(segunda.nombre, 'es'),
+    ),
+  );
   protected readonly formulario = this.constructorFormulario.group({
     nombre: this.constructorFormulario.nonNullable.control('', validarNombre),
     unidadMedida: this.constructorFormulario.nonNullable.control<'M' | 'KG'>(
@@ -75,13 +95,25 @@ export class TelasComponent implements OnInit {
     void this.cargarTelas();
   }
 
-  protected async cargarTelas(): Promise<void> {
-    if (this.ocupado()) return;
+  protected async cargarTelas(evento?: Event): Promise<void> {
+    evento?.preventDefault();
+    if (this.ocupado() || !this.puedeConsultar()) return;
+    const filtros: FiltrosTelas = {};
+    const buscar = this.busqueda().trim();
+    const estado = this.estado();
+    if (buscar) filtros.buscar = buscar;
+    if (estado === 'Y' || estado === 'N') filtros.activa = estado;
+    await this.consultarTelas(filtros);
+  }
+
+  private async consultarTelas(filtros: FiltrosTelas): Promise<void> {
     this.cargando.set(true);
     this.errorListado.set('');
+    this.filtrosAplicados.set(filtros);
     try {
-      this.telas.set(await this.servicio.listar());
+      this.telas.set(await this.servicio.listar(filtros));
     } catch (error) {
+      this.telas.set([]);
       this.errorListado.set(
         this.obtenerError(error, 'No pudimos cargar las telas. Intentá nuevamente.'),
       );
@@ -91,7 +123,7 @@ export class TelasComponent implements OnInit {
   }
 
   protected nuevaTela(): void {
-    if (this.ocupado()) return;
+    if (this.ocupado() || !this.puedeCrear()) return;
     this.seleccionada.set(null);
     this.modo.set('alta');
     this.errorFormulario.set('');
@@ -100,7 +132,8 @@ export class TelasComponent implements OnInit {
   }
 
   protected async abrirTela(tela: Tela, modo: 'edicion' | 'detalle'): Promise<void> {
-    if (this.ocupado()) return;
+    if (this.ocupado() || !this.puedeConsultar() || (modo === 'edicion' && !this.puedeModificar()))
+      return;
     this.consultando.set(true);
     this.errorListado.set('');
     this.aviso.set('');
@@ -133,7 +166,7 @@ export class TelasComponent implements OnInit {
   }
 
   protected async guardar(): Promise<void> {
-    if (this.guardando() || this.modo() === 'detalle') return;
+    if (this.guardando() || !this.puedeGuardar()) return;
     this.formulario.markAllAsTouched();
     if (this.formulario.invalid) return;
 
@@ -143,14 +176,16 @@ export class TelasComponent implements OnInit {
     const datos: DatosTela = this.formulario.getRawValue();
     const seleccionada = this.seleccionada();
     try {
-      const tela = seleccionada
-        ? await this.servicio.modificar(seleccionada.idTela, datos)
-        : await this.servicio.crear(datos);
-      this.actualizarTela(tela);
+      if (seleccionada) {
+        await this.servicio.modificar(seleccionada.idTela, datos);
+      } else {
+        await this.servicio.crear(datos);
+      }
       this.aviso.set(
         seleccionada ? 'Los cambios se guardaron.' : 'La tela se registró correctamente.',
       );
       this.editor().nativeElement.close();
+      await this.consultarTelas(this.filtrosAplicados());
     } catch (error) {
       this.errorFormulario.set(
         this.obtenerError(error, 'No pudimos guardar la tela. Intentá nuevamente.'),
@@ -161,7 +196,7 @@ export class TelasComponent implements OnInit {
   }
 
   protected async cambiarEstado(tela: Tela): Promise<void> {
-    if (this.ocupado()) return;
+    if (this.ocupado() || !this.puedeCambiarEstado(tela)) return;
     const desactivar = tela.activa === 'Y';
     const accion = desactivar ? 'desactivar' : 'activar';
     if (!window.confirm(`¿Querés ${accion} la tela «${tela.nombre}»?`)) return;
@@ -172,11 +207,11 @@ export class TelasComponent implements OnInit {
     try {
       if (desactivar) {
         await this.servicio.desactivar(tela.idTela);
-        this.actualizarTela({ ...tela, activa: 'N' });
       } else {
-        this.actualizarTela(await this.servicio.activar(tela.idTela));
+        await this.servicio.activar(tela.idTela);
       }
       this.aviso.set(desactivar ? 'La tela se desactivó.' : 'La tela se activó.');
+      await this.consultarTelas(this.filtrosAplicados());
     } catch (error) {
       this.errorListado.set(
         this.obtenerError(error, 'No pudimos cambiar el estado de la tela. Intentá nuevamente.'),
@@ -186,11 +221,8 @@ export class TelasComponent implements OnInit {
     }
   }
 
-  private actualizarTela(tela: Tela): void {
-    this.telas.update((telas) => [
-      ...telas.filter((actual) => actual.idTela !== tela.idTela),
-      tela,
-    ]);
+  protected puedeCambiarEstado(tela: Tela): boolean {
+    return tela.activa === 'Y' ? this.puedeDesactivar() : this.puedeReactivar();
   }
 
   private obtenerError(error: unknown, mensaje: string): string {

@@ -7,3 +7,8 @@ export interface Tela {
 }
 
 export type DatosTela = Pick<Tela, 'nombre' | 'unidadMedida' | 'anchoReferenciaCm'>;
+
+export interface FiltrosTelas {
+  buscar?: string;
+  activa?: 'Y' | 'N';
+}

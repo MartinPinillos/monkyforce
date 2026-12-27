@@ -27,7 +27,9 @@
   overflow: hidden;
 }
 .filtros {
+  margin: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 16px;
   padding: 24px;
@@ -40,7 +42,7 @@
   min-width: 0;
 }
 .busqueda {
-  flex: 1;
+  flex: 1 1 220px;
 }
 label {
   font-size: 13px;
@@ -219,6 +221,9 @@ fieldset:disabled select {
     align-items: stretch;
     flex-direction: column;
     padding: 20px;
+  }
+  .busqueda {
+    flex: auto;
   }
   th,
   td {
