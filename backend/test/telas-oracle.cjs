@@ -6,6 +6,12 @@ const { databaseOptions } = require('../dist/database/database.options');
 const {
   CrearTelasColores1795219200000,
 } = require('../dist/database/migrations/1795219200000-crear-telas-colores');
+const {
+  PermisosAdminTelasColores1798329600001,
+} = require('../dist/database/migrations/1798329600001-permisos-admin-telas-colores');
+const {
+  ConfigurarAdmin1798329500000,
+} = require('../dist/database/migrations/1798329500000-configurar-admin');
 
 async function verificar() {
   const usuario = `P01_PRUEBA_${randomBytes(5).toString('hex').toUpperCase()}`;
@@ -27,7 +33,10 @@ async function verificar() {
     base = new DataSource({ ...opciones, username: usuario, password: clave });
     await base.initialize();
     base.migrations = base.migrations.filter(
-      (m) => !(m instanceof CrearTelasColores1795219200000),
+      (m) =>
+        !(m instanceof CrearTelasColores1795219200000) &&
+        !(m instanceof ConfigurarAdmin1798329500000) &&
+        !(m instanceof PermisosAdminTelasColores1798329600001),
     );
     await base.runMigrations();
     await base.query(
@@ -43,6 +52,19 @@ async function verificar() {
     await base.query(
       'INSERT INTO ROLE_PERMISSIONS (ROLE_ID, PERMISSION_ID) VALUES (100, 100)',
     );
+    const {
+      PERMISOS_TELAS,
+      PERMISOS_COLORES,
+    } = require('../dist/telas/telas.permissions');
+    for (const codigo of [
+      ...Object.values(PERMISOS_TELAS),
+      ...Object.values(PERMISOS_COLORES),
+    ]) {
+      await base.query(
+        'INSERT INTO ROLE_PERMISSIONS (ROLE_ID, PERMISSION_ID) SELECT 100, ID FROM PERMISSIONS WHERE CODE = :1',
+        [codigo],
+      );
+    }
     await base.query(
       "INSERT INTO AUTH_SESSIONS (ID, USER_ID, REFRESH_TOKEN_HASH, EXPIRES_AT) VALUES ('sesion-prueba', 100, 'hash-prueba', :1)",
       [new Date(Date.now() + 3600000)],
@@ -53,6 +75,7 @@ async function verificar() {
       );
       await base.query(`INSERT INTO ${tabla} VALUES (100, 'conservar')`);
     }
+    await require('./telas-admin-migracion.cjs')(base);
     const protegidas = [
       'USERS',
       'ROLES',

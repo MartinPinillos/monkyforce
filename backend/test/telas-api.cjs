@@ -39,6 +39,21 @@ module.exports = async function verificarApi(opciones) {
     await consultar('get', ruta).expect(200).expect(tela);
     const lista = await consultar('get', '/api/telas').expect(200);
     assert.ok(lista.body.some((item) => item.idTela === tela.idTela));
+    await consultar('get', '/api/telas?buscar=api%20JERSEY&activa=Y')
+      .expect(200)
+      .expect([tela]);
+    await consultar('get', '/api/telas?buscar=sin-coincidencias')
+      .expect(200)
+      .expect([]);
+    await consultar('get', '/api/telas?activa=N').expect(200).expect([]);
+    await consultar('get', '/api/telas?activa=invalida').expect(400);
+    await consultar('get', '/api/telas?buscar=x&buscar=y').expect(400);
+    const literal = await consultar('post', '/api/telas')
+      .send({ nombre: 'API 100%_Literal', unidadMedida: 'M' })
+      .expect(201);
+    await consultar('get', '/api/telas?buscar=100%25_')
+      .expect(200)
+      .expect([literal.body]);
     await consultar('post', '/api/telas')
       .send({ nombre: 'API Jersey', unidadMedida: 'KG' })
       .expect(409);
@@ -76,6 +91,7 @@ module.exports = async function verificarApi(opciones) {
       .expect(200);
     assert.equal(alta.body.activa, 'Y');
     assert.equal(alta.body.anchoReferenciaCm, null);
+    await require('./telas-permisos-api.cjs')(app, consultar, tela.idTela);
     await require('./colores-api.cjs')(http, consultar, tela.idTela);
     console.log(
       'OK: API de telas, sesión, origen, validaciones, duplicados, baja y reactivación.',
