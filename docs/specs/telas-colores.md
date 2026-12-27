@@ -2,8 +2,9 @@
 
 ## Alcance
 
-Crear la persistencia de telas y sus colores habilitados mediante una migración
-TypeORM reversible, con entidades y repositorios. No incluye endpoints ni pantallas.
+El alcance original P01 fue crear la persistencia de telas y sus colores habilitados mediante una migración
+TypeORM reversible, con entidades y repositorios. Ese alcance no incluía endpoints ni pantallas.
+KAN-32 y KAN-33 agregan la API sobre esa persistencia.
 
 El contrato toma como referencia el DER v0.2 entregado para esta tarea:
 `01_maestros.mmd`, el diccionario de `LEEME_DER.md` y las definiciones de
@@ -135,3 +136,62 @@ Una segunda ejecución sin cambios no aplicó ninguna migración adicional.
 El usuario temporal se eliminó al finalizar. La migración no se aplicó al
 esquema de la aplicación. La compatibilidad con Oracle 19c no se ejecutó:
 la instancia disponible es Oracle Free 23.26.3.0.
+
+## KAN-32 — API de telas
+
+Todas las rutas requieren la sesión existente (`mf_access`). Las escrituras
+requieren el origen configurado en `WEB_APP`, igual que autenticación.
+No se agregan permisos nuevos al catálogo: se requiere un usuario autenticado.
+
+| Método | Ruta | Resultado |
+|---|---|---|
+| GET | `/api/telas` | Todas las telas, incluidas inactivas, ordenadas por nombre e ID |
+| GET | `/api/telas/:idTela` | Una tela |
+| POST | `/api/telas` | Alta, devuelve la tela con ID (201) |
+| PATCH | `/api/telas/:idTela` | Modificación parcial, devuelve la tela |
+| DELETE | `/api/telas/:idTela` | Baja lógica (`activa: N`), sin contenido (204) |
+
+Alta: `nombre` y `unidadMedida` (M/KG) obligatorios;
+`anchoReferenciaCm` opcional, número de hasta tres decimales o null;
+`activa` opcional (Y/N, predeterminado Y). PATCH admite esos mismos campos
+y exige al menos uno. `activa: Y` permite reactivar. La baja conserva relaciones
+y es idempotente. Se conserva la unicidad exacta del DER, sin normalizar nombres.
+Los nombres vacíos o compuestos solo de espacios se rechazan.
+
+Errores: 400 para datos/IDs inválidos o campos desconocidos, 401 sin sesión,
+403 para origen no autorizado, 404 para tela inexistente y 409 para duplicados.
+La base resuelve la unicidad también ante escrituras concurrentes.
+`npm run test:telas:oracle` incluye pruebas HTTP de esta API usando la base
+temporal y la autenticación real; no modifica el esquema de la aplicación.
+
+## KAN-33 — Colores por tela
+
+Usa la misma autenticación y protección de origen que KAN-32.
+
+| Método | Ruta | Resultado |
+|---|---|---|
+| GET | `/api/colores` | Catálogo compartido, ordenado por nombre e ID |
+| GET | `/api/colores/:idColor` | Un color |
+| POST | `/api/colores` | Crea un color con `{ "nombre": "Rojo" }` (201) |
+| PATCH | `/api/colores/:idColor` | Cambia el nombre en el catálogo compartido |
+| DELETE | `/api/colores/:idColor` | Elimina un color sin asociaciones (204) |
+| GET | `/api/telas/:idTela/colores` | Colores habilitados para esa tela |
+| POST | `/api/telas/:idTela/colores/:idColor` | Asigna un color existente, sin cuerpo (201) |
+| DELETE | `/api/telas/:idTela/colores/:idColor` | Quita solo la asociación (204) |
+
+Nombre obligatorio, no vacío, hasta 40 caracteres, único según el DER.
+Renombrar un color actualiza su nombre para todas las telas que lo comparten.
+Quitar una asociación conserva el catálogo y las asociaciones de otras telas.
+Una asociación duplicada o un color aún asociado devuelve 409. Una tela,
+color o asociación inexistente devuelve 404; un ID o cuerpo inválido, 400.
+Las telas inactivas conservan sus colores y permiten gestionar asociaciones.
+No hay estado propio en colores ni asociaciones, conforme al DER.
+
+Las pruebas HTTP de `npm run test:telas:oracle` cubren catálogo, nombres
+duplicados, validación, asociación concurrente, colores compartidos, cambio
+de nombre, baja de tela con asociaciones y eliminación restringida de colores.
+
+Validación del 06/12/2026: compilación, ESLint del módulo, test unitario existente
+y suite Oracle con ambas APIs correctos. Se probó con autenticación real en
+un esquema temporal, eliminado al finalizar. No se aplicaron migraciones al
+esquema de la aplicación. Continúa sin verificarse Oracle 19c.
