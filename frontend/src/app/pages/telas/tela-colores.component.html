@@ -1,0 +1,137 @@
+<section aria-labelledby="titulo-colores" [attr.aria-busy]="ocupado()">
+  <header>
+    <h3 id="titulo-colores">Colores de la tela</h3>
+    <button type="button" [disabled]="deshabilitado()" (click)="cargar()">
+      Actualizar colores
+    </button>
+  </header>
+  @if (puedeAsignar() || puedeQuitar() || puedeCrear() || puedeModificar() || puedeEliminar()) {
+    <p class="ayuda">
+      Los cambios de colores se guardan al realizar cada operación, independientemente de la edición
+      de la tela.
+    </p>
+  }
+  @if (ocupado()) {
+    <p role="status">Procesando colores…</p>
+  }
+  @if (error()) {
+    <p class="aviso-error" role="alert">{{ error() }}</p>
+  }
+  @if (aviso()) {
+    <p class="exito" role="status">{{ aviso() }}</p>
+  }
+  @if (asociacionesCargadas() || asociadosOrdenados().length) {
+    <ul class="asociados">
+      @for (color of asociadosOrdenados(); track color.idColor) {
+        <li>
+          <span>{{ color.nombre }}</span>
+          @if (puedeQuitar()) {
+            <button
+              type="button"
+              [attr.aria-label]="'Quitar ' + color.nombre"
+              [disabled]="deshabilitado() || !asociacionesCargadas()"
+              (click)="quitar(color)"
+            >
+              Quitar
+            </button>
+          }
+        </li>
+      } @empty {
+        <li class="vacio">No hay colores asociados.</li>
+      }
+    </ul>
+  }
+  @if (catalogoCargado() || catalogoOrdenado().length) {
+    <div class="catalogo">
+      <h4>Catálogo compartido</h4>
+      <label for="color-catalogo">Seleccionar color</label>
+      <select
+        id="color-catalogo"
+        [value]="seleccionado() ?? ''"
+        [disabled]="deshabilitado() || !catalogoCargado()"
+        (change)="seleccionar($any($event.target).value ? +$any($event.target).value : null)"
+      >
+        <option value="" [selected]="seleccionado() === null">Elegí un color</option>
+        @for (color of catalogoOrdenado(); track color.idColor) {
+          <option [value]="color.idColor" [selected]="seleccionado() === color.idColor">
+            {{ color.nombre }}
+          </option>
+        }
+      </select>
+      @if (yaAsignado()) {
+        <p class="ayuda">Este color ya está asociado a la tela.</p>
+      }
+      <div class="acciones">
+        @if (puedeAsignar()) {
+          <button
+            type="button"
+            [disabled]="
+              deshabilitado() ||
+              !colorActual() ||
+              yaAsignado() ||
+              !asociacionesCargadas() ||
+              !catalogoCargado()
+            "
+            (click)="asignar()"
+          >
+            Asignar color
+          </button>
+        }
+        @if (puedeModificar()) {
+          <button
+            type="button"
+            [disabled]="deshabilitado() || !colorActual() || !catalogoCargado()"
+            (click)="iniciarEdicion()"
+          >
+            Renombrar color
+          </button>
+        }
+        @if (puedeEliminar()) {
+          <button
+            type="button"
+            [disabled]="deshabilitado() || !colorActual() || !catalogoCargado()"
+            (click)="eliminar()"
+          >
+            Eliminar del catálogo
+          </button>
+        }
+      </div>
+      @if (editando() && puedeModificar()) {
+        <form (submit)="renombrar($event)">
+          <p class="ayuda">
+            El nuevo nombre se aplicará a todas las telas que utilizan este color.
+          </p>
+          <label for="renombrar-color">Nuevo nombre</label>
+          <input
+            id="renombrar-color"
+            [value]="nombreEdicion()"
+            [disabled]="deshabilitado()"
+            (input)="nombreEdicion.set($any($event.target).value)"
+          />
+          <div class="acciones">
+            <button type="submit" [disabled]="deshabilitado() || !catalogoCargado()">
+              Guardar nombre
+            </button>
+            <button type="button" [disabled]="deshabilitado()" (click)="editando.set(false)">
+              Cancelar renombrado
+            </button>
+          </div>
+        </form>
+      }
+      @if (puedeCrear()) {
+        <form (submit)="crear($event)">
+          <label for="nuevo-color">Nuevo color del catálogo</label>
+          <input
+            id="nuevo-color"
+            [value]="nombreNuevo()"
+            [disabled]="deshabilitado() || !catalogoCargado()"
+            (input)="nombreNuevo.set($any($event.target).value)"
+          />
+          <button type="submit" [disabled]="deshabilitado() || !catalogoCargado()">
+            Crear color
+          </button>
+        </form>
+      }
+    </div>
+  }
+</section>

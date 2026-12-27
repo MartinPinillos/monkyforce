@@ -3,9 +3,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, ElementRef, inject, OnInit, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
 import { AuthService } from '../../core/auth/auth.service';
-import { PERMISOS_TELAS } from '../../core/auth/permisos';
+import { PERMISOS_COLORES, PERMISOS_TELAS } from '../../core/auth/permisos';
 import { DatosTela, FiltrosTelas, Tela } from './tela';
 import { TelasService } from './telas.service';
+import { TelaColoresComponent } from './tela-colores.component';
 
 const validarNombre: ValidatorFn = (control) =>
   typeof control.value === 'string' && control.value.trim() && [...control.value].length <= 120
@@ -25,7 +26,7 @@ const validarAncho: ValidatorFn = (control) => {
 
 @Component({
   selector: 'app-telas',
-  imports: [ReactiveFormsModule, DecimalPipe],
+  imports: [ReactiveFormsModule, DecimalPipe, TelaColoresComponent],
   templateUrl: './telas.component.html',
   styleUrl: './telas.component.css',
 })
@@ -34,6 +35,11 @@ export class TelasComponent implements OnInit {
   private readonly sesion = inject(AuthService);
   private readonly constructorFormulario = inject(FormBuilder);
   private readonly editor = viewChild.required<ElementRef<HTMLDialogElement>>('editor');
+  private readonly editorColores = viewChild(TelaColoresComponent);
+  protected readonly coloresOcupados = computed(() => this.editorColores()?.ocupado() ?? false);
+  protected readonly puedeConsultarColores = computed(() =>
+    this.sesion.tienePermisos([PERMISOS_TELAS.consultar, PERMISOS_COLORES.consultar]),
+  );
 
   protected readonly telas = signal<Tela[]>([]);
   protected readonly busqueda = signal('');
@@ -158,15 +164,16 @@ export class TelasComponent implements OnInit {
   }
 
   protected cerrarFormulario(evento?: Event): void {
-    if (this.guardando()) {
+    if (this.guardando() || this.coloresOcupados()) {
       evento?.preventDefault();
       return;
     }
     this.editor().nativeElement.close();
+    this.seleccionada.set(null);
   }
 
   protected async guardar(): Promise<void> {
-    if (this.guardando() || !this.puedeGuardar()) return;
+    if (this.guardando() || this.coloresOcupados() || !this.puedeGuardar()) return;
     this.formulario.markAllAsTouched();
     if (this.formulario.invalid) return;
 
@@ -185,6 +192,7 @@ export class TelasComponent implements OnInit {
         seleccionada ? 'Los cambios se guardaron.' : 'La tela se registró correctamente.',
       );
       this.editor().nativeElement.close();
+      this.seleccionada.set(null);
       await this.consultarTelas(this.filtrosAplicados());
     } catch (error) {
       this.errorFormulario.set(
