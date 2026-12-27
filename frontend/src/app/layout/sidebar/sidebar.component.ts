@@ -1,5 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { AuthService } from '../../core/auth/auth.service';
+import { PERMISOS_TELAS } from '../../core/auth/permisos';
 
 @Component({
   selector: 'app-sidebar',
@@ -7,4 +9,9 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   templateUrl: './sidebar.component.html',
   styleUrl: './sidebar.component.css',
 })
-export class SidebarComponent {}
+export class SidebarComponent {
+  private readonly sesion = inject(AuthService);
+  protected readonly puedeConsultarTelas = computed(() =>
+    this.sesion.tienePermisos([PERMISOS_TELAS.consultar]),
+  );
+}
