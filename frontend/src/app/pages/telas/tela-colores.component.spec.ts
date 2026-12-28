@@ -127,21 +127,14 @@ describe('TelaColoresComponent', () => {
     expect(pantalla.querySelector<HTMLSelectElement>('select')!.value).toBe('3');
   });
 
-  it('advierte el alcance del renombrado y actualiza ambas vistas tras confirmar', async () => {
+  it('conserva la creación y las asociaciones y deja la administración global en el ABM de Colores', async () => {
     await cargar();
-    seleccionar(1);
-    pulsar('Renombrar color');
-    escribir('#renombrar-color', 'Celeste');
-    const confirmar = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    pulsar('Guardar nombre');
-    expect(confirmar).toHaveBeenCalledWith(expect.stringContaining('todas las telas'));
-    http.expectNone(`${ruta}/1`);
-    confirmar.mockReturnValue(true);
-    pulsar('Guardar nombre');
-    http.expectOne(`${ruta}/1`).flush({ ...azul, nombre: 'Celeste' });
-    await estabilizar();
-    expect(nombres()).toEqual(['Celeste']);
-    expect(pantalla.querySelector('option[value="1"]')?.textContent).toContain('Celeste');
+    expect(boton('Crear color')).toBeDefined();
+    expect(boton('Asignar color')).toBeDefined();
+    expect(boton('Quitar')).toBeDefined();
+    expect(boton('Renombrar color')).toBeUndefined();
+    expect(boton('Eliminar del catálogo')).toBeUndefined();
+    expect(pantalla.textContent).not.toContain('Catálogo compartido');
   });
 
   it('conserva selección y asociaciones ante 409 y 403', async () => {
@@ -158,22 +151,6 @@ describe('TelaColoresComponent', () => {
     http.expectOne(`${asociaciones}/1`).flush({}, { status: 403, statusText: 'Forbidden' });
     await estabilizar();
     expect(pantalla.textContent).toContain('No tenés permisos');
-    expect(nombres()).toEqual(['Azul']);
-  });
-
-  it('conserva el catálogo si tiene referencias y elimina solo después del éxito', async () => {
-    await cargar();
-    seleccionar(2);
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    pulsar('Eliminar del catálogo');
-    http.expectOne(`${ruta}/2`).flush({}, { status: 409, statusText: 'Conflict' });
-    await estabilizar();
-    expect(pantalla.textContent).toContain('referencias existentes');
-    expect(pantalla.querySelector('option[value="2"]')).not.toBeNull();
-    pulsar('Eliminar del catálogo');
-    http.expectOne(`${ruta}/2`).flush(null, { status: 204, statusText: 'No Content' });
-    await estabilizar();
-    expect(pantalla.querySelector('option[value="2"]')).toBeNull();
     expect(nombres()).toEqual(['Azul']);
   });
 
@@ -207,5 +184,30 @@ describe('TelaColoresComponent', () => {
     pulsar('Actualizar colores');
     await cargar();
     expect(nombres()).toEqual(['Azul']);
+  });
+
+  it('en solo lectura muestra colores sin catálogo ni acciones aunque el usuario tenga todos los permisos', async () => {
+    await cargar();
+    seleccionar(1);
+    fixture.componentRef.setInput('soloLectura', true);
+    fixture.detectChanges();
+    expect(nombres()).toEqual(['Azul']);
+    expect(pantalla.querySelector('select')).toBeNull();
+    expect(pantalla.querySelector('input')).toBeNull();
+    for (const texto of [
+      'Quitar',
+      'Asignar color',
+      'Crear color',
+      'Renombrar color',
+      'Guardar nombre',
+      'Eliminar del catálogo',
+      'Actualizar colores',
+    ]) {
+      expect(boton(texto)).toBeUndefined();
+    }
+    http.expectNone((peticion) => peticion.method !== 'GET');
+    fixture.componentRef.setInput('soloLectura', false);
+    fixture.detectChanges();
+    expect(boton('Asignar color')).toBeDefined();
   });
 });

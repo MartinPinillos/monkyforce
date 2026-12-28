@@ -91,4 +91,27 @@ describe('Acceso a telas', () => {
     expect(pantalla.querySelector('a[href="/telas"]')).toBeNull();
     expect(pantalla.querySelector('a[href="/"]')).not.toBeNull();
   });
+
+  it('permite consultar Colores sin permisos de Telas y muestra su entrada en el menú', async () => {
+    ingresar(['colores:consultar']);
+    const navegacion = await RouterTestingHarness.create();
+    await navegacion.navigateByUrl('/colores');
+    expect(TestBed.inject(Router).url).toBe('/colores');
+    controladorHttp.expectOne(`${entorno.urlApi}/colores`).flush([]);
+    await Promise.resolve();
+    navegacion.detectChanges();
+    const pantalla = navegacion.fixture.nativeElement as HTMLElement;
+    expect(pantalla.querySelector('a[href="/colores"]')).not.toBeNull();
+    expect(pantalla.querySelector('a[href="/telas"]')).toBeNull();
+    expect(pantalla.querySelector('form')).toBeNull();
+  });
+
+  it('rechaza la URL de Colores si falta el permiso de consulta', async () => {
+    ingresar(['colores:crear', 'telas:consultar']);
+    const navegacion = await RouterTestingHarness.create();
+    await navegacion.navigateByUrl('/colores');
+    expect(TestBed.inject(Router).url).toBe('/acceso-denegado');
+    expect(navegacion.fixture.nativeElement.querySelector('a[href="/colores"]')).toBeNull();
+    controladorHttp.expectNone(`${entorno.urlApi}/colores`);
+  });
 });
