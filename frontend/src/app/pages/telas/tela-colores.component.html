@@ -1,11 +1,13 @@
 <section aria-labelledby="titulo-colores" [attr.aria-busy]="ocupado()">
   <header>
     <h3 id="titulo-colores">Colores de la tela</h3>
-    <button type="button" [disabled]="deshabilitado()" (click)="cargar()">
-      Actualizar colores
-    </button>
+    @if (!soloLectura()) {
+      <button type="button" [disabled]="deshabilitado()" (click)="cargar()">
+        Actualizar colores
+      </button>
+    }
   </header>
-  @if (puedeAsignar() || puedeQuitar() || puedeCrear() || puedeModificar() || puedeEliminar()) {
+  @if (puedeAsignar() || puedeQuitar() || puedeCrear()) {
     <p class="ayuda">
       Los cambios de colores se guardan al realizar cada operación, independientemente de la edición
       de la tela.
@@ -41,10 +43,10 @@
       }
     </ul>
   }
-  @if (catalogoCargado() || catalogoOrdenado().length) {
+  @if (!soloLectura() && (catalogoCargado() || catalogoOrdenado().length)) {
     <div class="catalogo">
-      <h4>Catálogo compartido</h4>
-      <label for="color-catalogo">Seleccionar color</label>
+      <h4>Agregar color existente</h4>
+      <label for="color-catalogo">Color</label>
       <select
         id="color-catalogo"
         [value]="seleccionado() ?? ''"
@@ -77,50 +79,11 @@
             Asignar color
           </button>
         }
-        @if (puedeModificar()) {
-          <button
-            type="button"
-            [disabled]="deshabilitado() || !colorActual() || !catalogoCargado()"
-            (click)="iniciarEdicion()"
-          >
-            Renombrar color
-          </button>
-        }
-        @if (puedeEliminar()) {
-          <button
-            type="button"
-            [disabled]="deshabilitado() || !colorActual() || !catalogoCargado()"
-            (click)="eliminar()"
-          >
-            Eliminar del catálogo
-          </button>
-        }
       </div>
-      @if (editando() && puedeModificar()) {
-        <form (submit)="renombrar($event)">
-          <p class="ayuda">
-            El nuevo nombre se aplicará a todas las telas que utilizan este color.
-          </p>
-          <label for="renombrar-color">Nuevo nombre</label>
-          <input
-            id="renombrar-color"
-            [value]="nombreEdicion()"
-            [disabled]="deshabilitado()"
-            (input)="nombreEdicion.set($any($event.target).value)"
-          />
-          <div class="acciones">
-            <button type="submit" [disabled]="deshabilitado() || !catalogoCargado()">
-              Guardar nombre
-            </button>
-            <button type="button" [disabled]="deshabilitado()" (click)="editando.set(false)">
-              Cancelar renombrado
-            </button>
-          </div>
-        </form>
-      }
       @if (puedeCrear()) {
         <form (submit)="crear($event)">
-          <label for="nuevo-color">Nuevo color del catálogo</label>
+          <h4>Crear nuevo color</h4>
+          <label for="nuevo-color">Nombre del nuevo color</label>
           <input
             id="nuevo-color"
             [value]="nombreNuevo()"

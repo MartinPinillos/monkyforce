@@ -19,5 +19,15 @@
         Telas
       </a>
     }
+    @if (puedeConsultarColores()) {
+      <a routerLink="/colores" routerLinkActive="activo" ariaCurrentWhenActive="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="8" cy="8" r="4" />
+          <circle cx="16" cy="8" r="4" />
+          <circle cx="12" cy="15" r="4" />
+        </svg>
+        Colores
+      </a>
+    }
   </nav>
 </aside>

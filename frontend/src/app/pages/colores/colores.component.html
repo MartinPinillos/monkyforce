@@ -1,0 +1,121 @@
+<header class="encabezado">
+  <div>
+    <h1>Colores</h1>
+    <p>Administrá los colores disponibles para todas las telas.</p>
+  </div>
+</header>
+@if (aviso()) {
+  <p class="aviso-exito" role="status">{{ aviso() }}</p>
+}
+@if (puedeCrear() || seleccionado()) {
+  <section class="tarjeta editor" aria-labelledby="titulo-color">
+    <h2 id="titulo-color">{{ seleccionado() ? 'Editar color' : 'Nuevo color' }}</h2>
+    @if (seleccionado()) {
+      <p class="ayuda">El nuevo nombre se aplicará a todas las telas que utilizan este color.</p>
+    }
+    <form [formGroup]="formulario" (ngSubmit)="guardar()" [attr.aria-busy]="guardando()">
+      <div class="campo">
+        <label for="nombre-color">Nombre</label>
+        <input
+          #nombre
+          id="nombre-color"
+          formControlName="nombre"
+          required
+          [readOnly]="ocupado() || !puedeGuardar()"
+          [attr.aria-invalid]="
+            formulario.controls.nombre.touched && formulario.controls.nombre.invalid
+          "
+          aria-describedby="error-nombre-color"
+        />
+        @if (formulario.controls.nombre.touched && formulario.controls.nombre.invalid) {
+          <span class="error-campo" id="error-nombre-color"
+            >Ingresá un nombre de hasta 40 caracteres.</span
+          >
+        }
+      </div>
+      <div class="acciones-editor">
+        @if (puedeGuardar()) {
+          <button class="boton-principal" type="submit" [disabled]="ocupado()">
+            {{ guardando() ? 'Guardando.' : seleccionado() ? 'Guardar cambios' : 'Crear color' }}
+          </button>
+        }
+        @if (seleccionado()) {
+          <button class="boton-secundario" type="button" [disabled]="ocupado()" (click)="nuevo()">
+            Cancelar edición
+          </button>
+        }
+      </div>
+    </form>
+    @if (errorFormulario()) {
+      <p class="aviso-error" role="alert">{{ errorFormulario() }}</p>
+    }
+  </section>
+}
+<section class="tarjeta" aria-label="Listado de colores" [attr.aria-busy]="cargando()">
+  <div class="filtros">
+    <div class="campo busqueda">
+      <label for="buscar-color">Buscar color</label>
+      <input
+        id="buscar-color"
+        type="search"
+        placeholder="Nombre del color"
+        [value]="busqueda()"
+        [disabled]="ocupado()"
+        (input)="busqueda.set($any($event.target).value)"
+      />
+    </div>
+    <button
+      type="button"
+      class="boton-secundario"
+      [disabled]="ocupado() || !puedeConsultar()"
+      (click)="cargar()"
+    >
+      Actualizar
+    </button>
+  </div>
+  @if (errorListado()) {
+    <p class="aviso-error error-listado" role="alert">{{ errorListado() }}</p>
+  }
+  @if (cargando()) {
+    <p class="vacio" role="status">Cargando colores.</p>
+  } @else if (visibles().length) {
+    <ul aria-label="Colores encontrados">
+      @for (color of visibles(); track color.idColor) {
+        <li>
+          <span>{{ color.nombre }}</span>
+          <div class="acciones">
+            @if (puedeModificar()) {
+              <button
+                type="button"
+                [disabled]="ocupado()"
+                [attr.aria-label]="'Editar ' + color.nombre"
+                (click)="editar(color)"
+              >
+                Editar
+              </button>
+            }
+            @if (puedeEliminar()) {
+              <button
+                type="button"
+                [disabled]="ocupado()"
+                [attr.aria-label]="'Eliminar ' + color.nombre"
+                (click)="eliminar(color)"
+              >
+                {{ eliminando() === color.idColor ? 'Eliminando.' : 'Eliminar' }}
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
+    <p class="cantidad" role="status">{{ visibles().length }} colores encontrados</p>
+  } @else if (!errorListado()) {
+    <p class="vacio" role="status">
+      {{
+        busqueda().trim()
+          ? 'No hay colores que coincidan con la búsqueda.'
+          : 'Todavía no hay colores registrados.'
+      }}
+    </p>
+  }
+</section>

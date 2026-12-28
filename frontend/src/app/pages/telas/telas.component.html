@@ -32,6 +32,20 @@
       />
     </div>
     <div class="campo">
+      <label for="uso-filtro">Uso</label>
+      <select
+        id="uso-filtro"
+        [value]="uso()"
+        [disabled]="ocupado()"
+        (change)="uso.set($any($event.target).value)"
+      >
+        <option value="todas">Todas</option>
+        @for (opcion of usos; track opcion.valor) {
+          <option [value]="opcion.valor">{{ opcion.nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="campo">
       <label for="estado-tela">Estado</label>
       <select
         id="estado-tela"
@@ -60,81 +74,78 @@
   @if (cargando()) {
     <p class="estado-listado" role="status">Cargando telas…</p>
   } @else if (telasVisibles().length) {
-    <div class="tabla-contenedor" tabindex="0" role="region" aria-label="Tabla de telas">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Nombre</th>
-            <th scope="col">Unidad</th>
-            <th scope="col">Ancho de referencia</th>
-            <th scope="col">Estado</th>
-            <th scope="col">Acciones</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (tela of telasVisibles(); track tela.idTela) {
-            <tr>
-              <th scope="row">{{ tela.nombre }}</th>
-              <td>{{ tela.unidadMedida === 'M' ? 'Metros' : 'Kilogramos' }}</td>
-              <td>
+    <ul class="lista-telas" aria-label="Telas encontradas">
+      @for (tela of telasVisibles(); track tela.idTela) {
+        <li class="ficha-tela">
+          <div class="ficha-datos">
+            <h3 class="nombre-tela">{{ tela.nombre }}</h3>
+            <p class="ayuda">
+              {{ tela.unidadMedida === 'M' ? 'Por metro · Peso' : 'Por kilo · Rendimiento' }}:
+              {{
+                tela.factorConversion === null
+                  ? 'Sin definir'
+                  : (tela.factorConversion | number: '1.0-6') + ' ' + tela.unidadConversion
+              }}
+              <span
+                >· Ancho de referencia:
                 {{
                   tela.anchoReferenciaCm === null
                     ? 'Sin definir'
                     : (tela.anchoReferenciaCm | number: '1.0-3') + ' cm'
+                }}</span
+              >
+            </p>
+            <div class="etiquetas-tela">
+              <span class="estado">{{ nombreUso(tela.uso) }}</span>
+              <span class="estado" [class.inactiva]="tela.activa === 'N'">{{
+                tela.activa === 'Y' ? 'Activa' : 'Inactiva'
+              }}</span>
+            </div>
+            @if (!tela.informacionCompleta) {
+              <span class="pendiente">Datos pendientes</span>
+            }
+          </div>
+          <div class="acciones">
+            @if (puedeConsultar()) {
+              <button
+                type="button"
+                [disabled]="ocupado()"
+                [attr.aria-label]="'Ver ' + tela.nombre"
+                (click)="abrirTela(tela, 'detalle')"
+              >
+                Ver
+              </button>
+            }
+            @if (puedeEditar()) {
+              <button
+                type="button"
+                [disabled]="ocupado()"
+                [attr.aria-label]="'Editar ' + tela.nombre"
+                (click)="abrirTela(tela, 'edicion')"
+              >
+                Editar
+              </button>
+            }
+            @if (puedeCambiarEstado(tela)) {
+              <button
+                type="button"
+                [disabled]="ocupado()"
+                [attr.aria-label]="(tela.activa === 'Y' ? 'Desactivar ' : 'Activar ') + tela.nombre"
+                (click)="cambiarEstado(tela)"
+              >
+                {{
+                  cambiandoEstado() === tela.idTela
+                    ? 'Guardando…'
+                    : tela.activa === 'Y'
+                      ? 'Desactivar'
+                      : 'Activar'
                 }}
-              </td>
-              <td>
-                <span class="estado" [class.inactiva]="tela.activa === 'N'">{{
-                  tela.activa === 'Y' ? 'Activa' : 'Inactiva'
-                }}</span>
-              </td>
-              <td>
-                <div class="acciones">
-                  @if (puedeConsultar()) {
-                    <button
-                      type="button"
-                      [disabled]="ocupado()"
-                      [attr.aria-label]="'Ver ' + tela.nombre"
-                      (click)="abrirTela(tela, 'detalle')"
-                    >
-                      Ver
-                    </button>
-                  }
-                  @if (puedeModificar()) {
-                    <button
-                      type="button"
-                      [disabled]="ocupado()"
-                      [attr.aria-label]="'Editar ' + tela.nombre"
-                      (click)="abrirTela(tela, 'edicion')"
-                    >
-                      Editar
-                    </button>
-                  }
-                  @if (puedeCambiarEstado(tela)) {
-                    <button
-                      type="button"
-                      [disabled]="ocupado()"
-                      [attr.aria-label]="
-                        (tela.activa === 'Y' ? 'Desactivar ' : 'Activar ') + tela.nombre
-                      "
-                      (click)="cambiarEstado(tela)"
-                    >
-                      {{
-                        cambiandoEstado() === tela.idTela
-                          ? 'Guardando…'
-                          : tela.activa === 'Y'
-                            ? 'Desactivar'
-                            : 'Activar'
-                      }}
-                    </button>
-                  }
-                </div>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+              </button>
+            }
+          </div>
+        </li>
+      }
+    </ul>
     <p class="cantidad" role="status">{{ telas().length }} telas encontradas</p>
   } @else if (!errorListado()) {
     <p class="estado-listado" role="status">
@@ -150,14 +161,20 @@
   }
 </section>
 
-<dialog #editor aria-labelledby="titulo-formulario" (cancel)="cerrarFormulario($event)">
+<dialog
+  #editor
+  aria-labelledby="titulo-formulario"
+  (cancel)="cerrarFormulario($event)"
+  (pointerdown)="iniciarCierreExterior($event)"
+  (click)="cerrarDesdeExterior($event)"
+>
   <div class="encabezado-formulario">
     <h2 id="titulo-formulario">{{ tituloFormulario() }}</h2>
     <button
       class="cerrar"
       type="button"
       aria-label="Cerrar formulario"
-      [disabled]="guardando() || coloresOcupados()"
+      [disabled]="guardando() || coloresOcupados() || convirtiendo()"
       (click)="cerrarFormulario()"
     >
       ×
@@ -166,6 +183,26 @@
   @if (modo() === 'detalle') {
     <p class="detalle-estado">
       Estado: {{ seleccionada()?.activa === 'Y' ? 'Activa' : 'Inactiva' }}
+    </p>
+    <dl class="autoria">
+      <dt>Creada por</dt>
+      <dd>{{ seleccionada()?.autorAlta?.loginName ?? 'Sin información' }}</dd>
+      <dt>Fecha de alta</dt>
+      <dd>
+        {{
+          seleccionada()?.fechaAlta
+            ? (seleccionada()?.fechaAlta | date: 'dd/MM/yyyy HH:mm')
+            : 'Sin información'
+        }}
+      </dd>
+    </dl>
+  }
+  @if (seleccionada() && !seleccionada()!.informacionCompleta) {
+    <p class="aviso-pendiente" role="status">
+      Esta tela tiene datos pendientes de uso o conversión. Podés consultarla y completar sus datos.
+      @if (seleccionada()?.factorConversion === null) {
+        Para calcular metros, primero completá la conversión.
+      }
     </p>
   }
   <form [formGroup]="formulario" (ngSubmit)="guardar()" [attr.aria-busy]="guardando()">
@@ -194,10 +231,41 @@
       </div>
       <div class="campo">
         <label for="unidad-tela">Unidad de medida</label>
-        <select id="unidad-tela" formControlName="unidadMedida" required>
+        <select id="unidad-tela" formControlName="unidadMedida" required (change)="cambiarUnidad()">
           <option value="M">Metros (M)</option>
           <option value="KG">Kilogramos (KG)</option>
         </select>
+      </div>
+      <div class="campo">
+        <label for="conversion-tela">{{
+          formulario.controls.unidadMedida.value === 'KG'
+            ? 'Rendimiento (m/kg)'
+            : 'Peso por metro (kg/m)'
+        }}</label>
+        <input
+          id="conversion-tela"
+          type="number"
+          step="0.000001"
+          min="0.000001"
+          formControlName="factorConversion"
+          [required]="modo() === 'alta'"
+          [attr.aria-invalid]="
+            formulario.controls.factorConversion.touched &&
+            formulario.controls.factorConversion.invalid
+          "
+          aria-describedby="ayuda-conversion error-conversion"
+        />
+        <span id="ayuda-conversion" class="ayuda"
+          >El factor vigente se aplica a los cálculos de registros existentes y nuevos.</span
+        >
+        @if (
+          formulario.controls.factorConversion.touched &&
+          formulario.controls.factorConversion.invalid
+        ) {
+          <span id="error-conversion" class="error-campo"
+            >Ingresá una conversión positiva de hasta 9 enteros y 6 decimales.</span
+          >
+        }
       </div>
       <div class="campo">
         <label for="ancho-tela">Ancho de referencia (cm, opcional)</label>
@@ -222,7 +290,114 @@
           }
         </span>
       </div>
+      <div class="campo campo-uso">
+        <label for="uso-tela">Uso</label>
+        <select
+          id="uso-tela"
+          formControlName="uso"
+          [required]="modo() === 'alta'"
+          aria-describedby="error-uso"
+        >
+          <option [ngValue]="null">Sin definir</option>
+          @for (opcion of usos; track opcion.valor) {
+            <option [value]="opcion.valor">{{ opcion.nombre }}</option>
+          }
+        </select>
+        @if (formulario.controls.uso.touched && formulario.controls.uso.invalid) {
+          <span id="error-uso" class="error-campo">Seleccioná el uso de la tela.</span>
+        }
+      </div>
     </fieldset>
+    @if (modo() === 'alta') {
+      <section
+        class="colores-alta"
+        aria-labelledby="titulo-colores-alta"
+        [attr.aria-busy]="cargandoCatalogo()"
+      >
+        <h3 id="titulo-colores-alta">Colores de la nueva tela</h3>
+        <p class="ayuda">
+          Los colores seleccionados se guardan junto con la tela al confirmar el alta.
+        </p>
+        @if (errorColoresAlta()) {
+          <p class="aviso-error" role="alert">{{ errorColoresAlta() }}</p>
+        }
+        @if (puedeElegirExistente()) {
+          <div class="campo">
+            <label for="color-alta">Color existente</label>
+            <select
+              id="color-alta"
+              [value]="colorExistente() ?? ''"
+              [disabled]="guardando() || cargandoCatalogo()"
+              (change)="
+                colorExistente.set($any($event.target).value ? +$any($event.target).value : null)
+              "
+            >
+              <option value="">Elegí un color</option>
+              @for (color of catalogoAlta(); track color.idColor) {
+                <option [value]="color.idColor">{{ color.nombre }}</option>
+              }
+            </select>
+          </div>
+          <div class="acciones-alta">
+            <button
+              class="boton-secundario"
+              type="button"
+              [disabled]="guardando() || cargandoCatalogo() || colorExistente() === null"
+              (click)="agregarColor()"
+            >
+              Agregar color existente
+            </button>
+            <button
+              class="boton-secundario"
+              type="button"
+              [disabled]="guardando() || cargandoCatalogo()"
+              (click)="cargarCatalogoAlta()"
+            >
+              Actualizar catálogo
+            </button>
+          </div>
+          @if (cargandoCatalogo()) {
+            <p role="status">Cargando colores.</p>
+          }
+        }
+        @if (puedeCrearColorAlta()) {
+          <div class="campo">
+            <label for="nombre-color-alta">Nuevo color</label>
+            <input
+              id="nombre-color-alta"
+              [value]="nombreColorNuevo()"
+              [disabled]="guardando()"
+              (input)="nombreColorNuevo.set($any($event.target).value)"
+            />
+          </div>
+          <button
+            class="boton-secundario"
+            type="button"
+            [disabled]="guardando()"
+            (click)="agregarColor(true)"
+          >
+            Agregar nuevo color
+          </button>
+        }
+        <ul class="seleccion-colores">
+          @for (color of coloresAlta(); track $index) {
+            <li>
+              <span>{{ color.nombre }}{{ color.idColor === null ? ' (nuevo)' : '' }}</span>
+              <button
+                type="button"
+                [disabled]="guardando()"
+                [attr.aria-label]="'Retirar ' + color.nombre + ' de la selección'"
+                (click)="retirarColorAlta($index)"
+              >
+                Retirar
+              </button>
+            </li>
+          } @empty {
+            <li class="ayuda">Sin colores seleccionados.</li>
+          }
+        </ul>
+      </section>
+    }
     @if (errorFormulario()) {
       <p class="aviso-error" role="alert">{{ errorFormulario() }}</p>
     }
@@ -230,21 +405,84 @@
       <button
         class="boton-secundario"
         type="button"
-        [disabled]="guardando() || coloresOcupados()"
+        [disabled]="guardando() || coloresOcupados() || convirtiendo()"
         (click)="cerrarFormulario()"
       >
         {{ modo() === 'detalle' ? 'Cerrar' : 'Cancelar' }}
       </button>
       @if (puedeGuardar()) {
-        <button class="boton-principal" type="submit" [disabled]="guardando() || coloresOcupados()">
+        <button
+          class="boton-principal"
+          type="submit"
+          [disabled]="guardando() || coloresOcupados() || cargandoCatalogo()"
+        >
           {{ guardando() ? 'Guardando…' : 'Guardar' }}
         </button>
       }
     </div>
   </form>
+  @if (modo() === 'detalle' && seleccionada(); as tela) {
+    <section class="conversion-consulta" aria-labelledby="titulo-calculo">
+      <h3 id="titulo-calculo">Calcular metros (Consulta auxiliar)</h3>
+      @if (tela.factorConversion === null) {
+        <p class="ayuda">Completá la conversión de la tela para calcular metros.</p>
+      }
+      <form
+        class="acciones-alta"
+        [formGroup]="formularioConversion"
+        (ngSubmit)="calcularConversion()"
+        [attr.aria-busy]="convirtiendo()"
+      >
+        <div class="campo busqueda">
+          <label for="kilogramos-conversion">Kilogramos</label>
+          <input
+            id="kilogramos-conversion"
+            type="number"
+            min="0"
+            step="0.001"
+            formControlName="kilogramos"
+            [readOnly]="convirtiendo() || tela.factorConversion === null"
+            (input)="resultadoConversion.set(null)"
+            aria-describedby="error-kilogramos"
+          />
+          @if (
+            formularioConversion.controls.kilogramos.touched &&
+            formularioConversion.controls.kilogramos.invalid
+          ) {
+            <span id="error-kilogramos" class="error-campo"
+              >Ingresá un peso no negativo de hasta 12 enteros y 3 decimales.</span
+            >
+          }
+        </div>
+        <button
+          class="boton-secundario"
+          type="submit"
+          [disabled]="
+            ocupado() || coloresOcupados() || !puedeConsultar() || tela.factorConversion === null
+          "
+        >
+          {{ convirtiendo() ? 'Calculando.' : 'Calcular metros' }}
+        </button>
+      </form>
+      @if (errorConversion()) {
+        <p class="aviso-error" role="alert">{{ errorConversion() }}</p>
+      }
+      @if (resultadoConversion(); as calculo) {
+        <p class="aviso-exito" role="status">
+          {{ calculo.kilogramos | number: '1.0-3' }} kg =
+          {{ calculo.metros | number: '1.0-3' }} m.<br />Factor aplicado:
+          {{ calculo.factorConversion | number: '1.0-6' }} {{ calculo.unidadConversion }}.
+        </p>
+      }
+    </section>
+  }
   @if (seleccionada(); as tela) {
     @if (puedeConsultarColores()) {
-      <app-tela-colores [idTela]="tela.idTela" [bloqueado]="guardando()" />
+      <app-tela-colores
+        [idTela]="tela.idTela"
+        [soloLectura]="modo() === 'detalle'"
+        [bloqueado]="guardando() || convirtiendo()"
+      />
     }
   }
 </dialog>

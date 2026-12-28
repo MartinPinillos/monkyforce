@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { entorno } from '../../../environments/environment';
-import { DatosTela, FiltrosTelas, Tela } from './tela';
+import { ConversionTela, CrearTela, DatosTela, FiltrosTelas, Tela } from './tela';
 
 @Injectable({ providedIn: 'root' })
 export class TelasService {
@@ -14,6 +14,7 @@ export class TelasService {
     const buscar = filtros.buscar?.trim();
     if (buscar) parametros = parametros.set('buscar', buscar);
     if (filtros.activa) parametros = parametros.set('activa', filtros.activa);
+    if (filtros.uso) parametros = parametros.set('uso', filtros.uso);
     return firstValueFrom(this.clienteHttp.get<Tela[]>(this.ruta, { params: parametros }));
   }
 
@@ -21,8 +22,14 @@ export class TelasService {
     return firstValueFrom(this.clienteHttp.get<Tela>(`${this.ruta}/${idTela}`));
   }
 
-  crear(datos: DatosTela): Promise<Tela> {
+  crear(datos: CrearTela): Promise<Tela> {
     return firstValueFrom(this.clienteHttp.post<Tela>(this.ruta, datos));
+  }
+
+  convertir(idTela: number, kilogramos: number): Promise<ConversionTela> {
+    return firstValueFrom(
+      this.clienteHttp.post<ConversionTela>(`${this.ruta}/${idTela}/conversion`, { kilogramos }),
+    );
   }
 
   modificar(idTela: number, datos: DatosTela): Promise<Tela> {

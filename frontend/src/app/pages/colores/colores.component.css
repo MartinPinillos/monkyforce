@@ -1,0 +1,157 @@
+:host {
+  display: block;
+}
+.encabezado {
+  margin-bottom: 28px;
+}
+.encabezado p,
+.ayuda {
+  color: var(--texto-secundario);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.tarjeta {
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+.editor {
+  padding: 24px;
+  margin-bottom: 24px;
+}
+h2 {
+  margin: 0 0 16px;
+  font-size: 20px;
+}
+form,
+.filtros {
+  display: flex;
+  gap: 16px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.filtros {
+  padding: 24px;
+  border-bottom: 1px solid var(--borde);
+}
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+label {
+  font-size: 13px;
+  font-weight: 600;
+}
+input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--texto);
+  font: inherit;
+  font-size: 14px;
+}
+input[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.boton-secundario {
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid var(--borde);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--texto);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.boton-secundario:hover:not(:disabled) {
+  background: var(--fondo);
+}
+.acciones-editor,
+.acciones {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+ul {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+li {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--borde);
+  font-size: 14px;
+}
+li span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.acciones {
+  flex-shrink: 0;
+}
+.acciones button {
+  min-height: 40px;
+  padding: 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--acento);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.acciones button:hover:not(:disabled) {
+  background: #e8f3ef;
+}
+.aviso-exito {
+  padding: 12px 14px;
+  border: 1px solid #c6e0d3;
+  border-radius: 7px;
+  background: #edf7f1;
+  color: #24573e;
+  font-size: 14px;
+}
+.vacio {
+  padding: 32px 24px;
+  text-align: center;
+  color: var(--texto-secundario);
+}
+.cantidad {
+  margin: 0;
+  padding: 16px 24px;
+  font-size: 12px;
+  color: var(--texto-secundario);
+}
+.error-campo {
+  color: var(--error);
+  font-size: 12px;
+}
+.error-listado {
+  margin: 16px 24px;
+}
+@media (max-width: 600px) {
+  form,
+  .filtros {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .campo {
+    flex: auto;
+  }
+  li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

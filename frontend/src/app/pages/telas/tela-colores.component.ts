@@ -13,6 +13,7 @@ import { ColoresService } from './colores.service';
 export class TelaColoresComponent implements OnInit {
   readonly idTela = input.required<number>();
   readonly bloqueado = input(false);
+  readonly soloLectura = input(false);
   private readonly servicio = inject(ColoresService);
   private readonly sesion = inject(AuthService);
 
@@ -20,8 +21,9 @@ export class TelaColoresComponent implements OnInit {
   protected readonly catalogo = signal<Color[]>([]);
   protected readonly seleccionado = signal<number | null>(null);
   protected readonly nombreNuevo = signal('');
-  protected readonly nombreEdicion = signal('');
-  protected readonly editando = signal(false);
+  readonly tieneCambiosPendientes = computed(
+    () => !this.soloLectura() && this.nombreNuevo() !== '',
+  );
   protected readonly error = signal('');
   protected readonly aviso = signal('');
   protected readonly asociacionesCargadas = signal(false);
@@ -33,8 +35,6 @@ export class TelaColoresComponent implements OnInit {
     this.sesion.tienePermisos([PERMISOS_TELAS.consultar, PERMISOS_COLORES.consultar]),
   );
   protected readonly puedeCrear = computed(() => this.permitido(PERMISOS_COLORES.crear));
-  protected readonly puedeModificar = computed(() => this.permitido(PERMISOS_COLORES.modificar));
-  protected readonly puedeEliminar = computed(() => this.permitido(PERMISOS_COLORES.eliminar));
   protected readonly puedeAsignar = computed(() => this.permitido(PERMISOS_TELAS.asignarColor));
   protected readonly puedeQuitar = computed(() => this.permitido(PERMISOS_TELAS.quitarColor));
   protected readonly colorActual = computed(() =>
@@ -58,7 +58,7 @@ export class TelaColoresComponent implements OnInit {
     try {
       const [asociados, catalogo] = await Promise.allSettled([
         this.servicio.listarPorTela(this.idTela()),
-        this.servicio.listar(),
+        this.soloLectura() ? Promise.resolve<Color[]>([]) : this.servicio.listar(),
       ]);
       this.asociacionesCargadas.set(asociados.status === 'fulfilled');
       this.catalogoCargado.set(catalogo.status === 'fulfilled');
@@ -82,8 +82,6 @@ export class TelaColoresComponent implements OnInit {
 
   protected seleccionar(id: number | null): void {
     this.seleccionado.set(id);
-    this.editando.set(false);
-    this.nombreEdicion.set('');
   }
 
   protected async crear(evento: Event): Promise<void> {
@@ -98,64 +96,8 @@ export class TelaColoresComponent implements OnInit {
         this.nombreNuevo.set('');
         this.seleccionar(color.idColor);
       },
-      'Color creado en el catálogo. Podés asignarlo a esta tela.',
+      'Color creado. Usá Asignar color para agregarlo a esta tela.',
       'Ya existe un color con ese nombre.',
-    );
-  }
-
-  protected iniciarEdicion(): void {
-    const color = this.colorActual();
-    if (!color || !this.puedeModificar() || this.deshabilitado()) return;
-    this.nombreEdicion.set(color.nombre);
-    this.editando.set(true);
-  }
-
-  protected async renombrar(evento: Event): Promise<void> {
-    evento.preventDefault();
-    const color = this.colorActual();
-    if (
-      !color ||
-      !this.editando() ||
-      this.deshabilitado() ||
-      !this.puedeModificar() ||
-      !this.catalogoCargado()
-    )
-      return;
-    const nombre = this.nombreEdicion().trim();
-    if (!this.validarNombre(nombre)) return;
-    if (
-      !window.confirm(
-        `¿Renombrar «${color.nombre}» a «${nombre}» en el catálogo compartido? El cambio afectará a todas las telas que lo utilizan.`,
-      )
-    )
-      return;
-    await this.operar(
-      async () => {
-        this.actualizarColor(await this.servicio.modificar(color.idColor, nombre));
-        this.editando.set(false);
-      },
-      'Color actualizado en el catálogo compartido.',
-      'Ya existe un color con ese nombre.',
-    );
-  }
-
-  protected async eliminar(): Promise<void> {
-    const color = this.colorActual();
-    if (!color || this.deshabilitado() || !this.puedeEliminar() || !this.catalogoCargado()) return;
-    if (
-      !window.confirm(
-        `¿Eliminar «${color.nombre}» del catálogo compartido? Solo se puede eliminar si ninguna tela u otro registro lo utiliza.`,
-      )
-    )
-      return;
-    await this.operar(
-      async () => {
-        await this.servicio.eliminar(color.idColor);
-        this.catalogo.update((colores) => colores.filter((item) => item.idColor !== color.idColor));
-        this.seleccionar(null);
-      },
-      'Color eliminado del catálogo.',
-      'No se puede eliminar el color porque está asociado o tiene referencias existentes.',
     );
   }
 
@@ -211,7 +153,7 @@ export class TelaColoresComponent implements OnInit {
   }
 
   private permitido(permiso: string): boolean {
-    return this.puedeConsultar() && this.sesion.tienePermisos([permiso]);
+    return !this.soloLectura() && this.puedeConsultar() && this.sesion.tienePermisos([permiso]);
   }
 
   private ordenar(colores: Color[]): Color[] {
