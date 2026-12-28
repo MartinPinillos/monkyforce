@@ -8,11 +8,12 @@ import { TelasService } from './telas.service';
 import { ColoresService } from './colores.service';
 import { ColoresController, TelaColoresController } from './colores.controller';
 import { TelaColor } from './tela-color.entity';
+import { ConversionTelasService } from './conversion-telas.service';
 
 @Module({
   imports: [AuthModule, TypeOrmModule.forFeature([Tela, Color, TelaColor])],
   controllers: [TelasController, ColoresController, TelaColoresController],
-  providers: [TelasService, ColoresService],
-  exports: [TypeOrmModule],
+  providers: [TelasService, ColoresService, ConversionTelasService],
+  exports: [TypeOrmModule, ConversionTelasService],
 })
 export class TelasModule {}

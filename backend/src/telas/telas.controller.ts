@@ -15,7 +15,13 @@ import {
 import { AuthGuard } from '../auth/auth.guard';
 import type { AuthenticatedRequest } from '../auth/auth-user';
 import { RequirePermissions } from '../auth/require-permissions.decorator';
-import { BuscarTelasDto, CrearTelaDto, ModificarTelaDto } from './telas.dto';
+import {
+  BuscarTelasDto,
+  ConvertirTelaDto,
+  CrearTelaDto,
+  ModificarTelaDto,
+} from './telas.dto';
+import { ConversionTelasService } from './conversion-telas.service';
 import { PERMISOS_TELAS } from './telas.permissions';
 import { TelasService } from './telas.service';
 import { IdMaestroPipe } from './telas.validation';
@@ -23,7 +29,10 @@ import { IdMaestroPipe } from './telas.validation';
 @Controller('api/telas')
 @UseGuards(AuthGuard)
 export class TelasController {
-  constructor(private readonly telas: TelasService) {}
+  constructor(
+    private readonly telas: TelasService,
+    private readonly conversion: ConversionTelasService,
+  ) {}
 
   @Get()
   @RequirePermissions(PERMISOS_TELAS.consultar)
@@ -39,8 +48,18 @@ export class TelasController {
 
   @Post()
   @RequirePermissions(PERMISOS_TELAS.crear)
-  crear(@Body() datos: CrearTelaDto) {
-    return this.telas.crear(datos);
+  crear(@Body() datos: CrearTelaDto, @Req() request: AuthenticatedRequest) {
+    return this.telas.crear(datos, request.user);
+  }
+
+  @Post(':idTela/conversion')
+  @HttpCode(200)
+  @RequirePermissions(PERMISOS_TELAS.consultar)
+  convertir(
+    @Param('idTela', IdMaestroPipe) idTela: number,
+    @Body() datos: ConvertirTelaDto,
+  ) {
+    return this.conversion.convertir(idTela, datos);
   }
 
   @Patch(':idTela')

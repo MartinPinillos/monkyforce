@@ -12,6 +12,9 @@ const {
 const {
   ConfigurarAdmin1798329500000,
 } = require('../dist/database/migrations/1798329500000-configurar-admin');
+const {
+  AmpliarTelasLegacy1798416000000,
+} = require('../dist/database/migrations/1798416000000-ampliar-telas-legacy');
 
 async function verificar() {
   const usuario = `P01_PRUEBA_${randomBytes(5).toString('hex').toUpperCase()}`;
@@ -35,6 +38,7 @@ async function verificar() {
     base.migrations = base.migrations.filter(
       (m) =>
         !(m instanceof CrearTelasColores1795219200000) &&
+        !(m instanceof AmpliarTelasLegacy1798416000000) &&
         !(m instanceof ConfigurarAdmin1798329500000) &&
         !(m instanceof PermisosAdminTelasColores1798329600001),
     );
@@ -107,8 +111,8 @@ async function verificar() {
         };
       }
       resultado.historial = await base.query(
-        'SELECT * FROM "migrations" WHERE "name" <> :1 ORDER BY "id"',
-        ['CrearTelasColores1795219200000'],
+        'SELECT * FROM "migrations" WHERE "name" NOT IN (:1, :2) ORDER BY "id"',
+        ['CrearTelasColores1795219200000', 'AmpliarTelasLegacy1798416000000'],
       );
       return resultado;
     }
@@ -258,8 +262,14 @@ async function verificar() {
       );
     }
     assert.deepEqual(await capturarSeguridad(), seguridad);
+    base.migrations = [
+      new CrearTelasColores1795219200000(),
+      new AmpliarTelasLegacy1798416000000(),
+    ];
+    await base.runMigrations();
     await require('./telas-api.cjs')(base.options);
     assert.deepEqual(await capturarSeguridad(), seguridad);
+    await base.undoLastMigration();
     await base.undoLastMigration();
     assert.equal(
       (

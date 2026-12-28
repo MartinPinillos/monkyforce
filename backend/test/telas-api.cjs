@@ -30,7 +30,12 @@ module.exports = async function verificarApi(opciones) {
       .send({})
       .expect(401);
     const { body: tela } = await consultar('post', '/api/telas')
-      .send({ nombre: 'API Jersey', unidadMedida: 'M' })
+      .send({
+        nombre: 'API Jersey',
+        unidadMedida: 'M',
+        uso: 'principal',
+        factorConversion: 0.25,
+      })
       .expect(201);
     assert.ok(tela.idTela > 0);
     assert.equal(tela.activa, 'Y');
@@ -49,13 +54,23 @@ module.exports = async function verificarApi(opciones) {
     await consultar('get', '/api/telas?activa=invalida').expect(400);
     await consultar('get', '/api/telas?buscar=x&buscar=y').expect(400);
     const literal = await consultar('post', '/api/telas')
-      .send({ nombre: 'API 100%_Literal', unidadMedida: 'M' })
+      .send({
+        nombre: 'API 100%_Literal',
+        unidadMedida: 'M',
+        uso: 'ambas',
+        factorConversion: 0.25,
+      })
       .expect(201);
     await consultar('get', '/api/telas?buscar=100%25_')
       .expect(200)
       .expect([literal.body]);
     await consultar('post', '/api/telas')
-      .send({ nombre: 'API Jersey', unidadMedida: 'KG' })
+      .send({
+        nombre: 'API Jersey',
+        unidadMedida: 'KG',
+        uso: 'principal',
+        factorConversion: 4,
+      })
       .expect(409);
     for (const body of [
       {},
@@ -66,12 +81,18 @@ module.exports = async function verificarApi(opciones) {
       { nombre: 'x', unidadMedida: 'M', anchoReferenciaCm: 1.1234 },
       { nombre: 'x', unidadMedida: 'M', activa: true },
     ]) {
-      await consultar('post', '/api/telas').send(body).expect(400);
+      await consultar('post', '/api/telas')
+        .send({ uso: 'principal', factorConversion: 3, ...body })
+        .expect(400);
     }
     await consultar('patch', ruta).send({}).expect(400);
     await consultar('patch', ruta).send({ nombre: 'Jersey' }).expect(409);
     const cambio = await consultar('patch', ruta)
-      .send({ unidadMedida: 'KG', anchoReferenciaCm: 150.125 })
+      .send({
+        unidadMedida: 'KG',
+        factorConversion: 4,
+        anchoReferenciaCm: 150.125,
+      })
       .expect(200);
     assert.equal(cambio.body.anchoReferenciaCm, 150.125);
     assert.equal(cambio.body.nombre, tela.nombre);
