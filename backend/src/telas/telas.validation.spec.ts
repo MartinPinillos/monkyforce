@@ -1,16 +1,68 @@
 import { BadRequestException } from '@nestjs/common';
-import { validarNombre, validarObjeto, validarTela } from './telas.validation';
+import {
+  validarNombre,
+  validarObjeto,
+  validarTela,
+  validarColoresAlta,
+} from './telas.validation';
 
 describe('Validación de los DTOs de telas y colores', () => {
   it('conserva las reglas del contrato de alta y modificación parcial', () => {
-    expect(validarTela({ nombre: 'Jersey', unidadMedida: 'M' })).toEqual({
+    expect(
+      validarTela({
+        nombre: 'Jersey',
+        unidadMedida: 'M',
+        uso: 'principal',
+        factorConversion: 0.25,
+      }),
+    ).toEqual({
       nombre: 'Jersey',
       unidadMedida: 'M',
+      uso: 'principal',
+      factorConversion: 0.25,
     });
     expect(validarTela({ anchoReferenciaCm: null }, true)).toEqual({
       anchoReferenciaCm: null,
     });
     expect(validarTela({ activa: 'Y' }, true)).toEqual({ activa: 'Y' });
+  });
+
+  it.each([0, -1, NaN, Infinity, '3', 0.0000001, 1e9, null])(
+    'rechaza conversión inválida %p',
+    (factorConversion) => {
+      expect(() =>
+        validarTela({
+          nombre: 'Jersey',
+          unidadMedida: 'KG',
+          uso: 'ambas',
+          factorConversion,
+        }),
+      ).toThrow(BadRequestException);
+    },
+  );
+
+  it('permite completar progresivamente una tela anterior sin inventar datos', () => {
+    expect(validarTela({ uso: 'complemento' }, true)).toEqual({
+      uso: 'complemento',
+    });
+    expect(validarTela({ factorConversion: null }, true)).toEqual({
+      factorConversion: null,
+    });
+    expect(() => validarTela({ nombre: 'Jersey', unidadMedida: 'M' })).toThrow(
+      BadRequestException,
+    );
+  });
+
+  it.each([
+    null,
+    {},
+    [{ idColor: 1 }, { idColor: 1 }],
+    [{ nombre: 'Rojo' }, { nombre: 'Rojo' }],
+    [{ idColor: 1, nombre: 'Rojo' }],
+    [{ idColor: '1' }],
+    [{ nombre: '  ' }],
+  ])('rechaza selecciones de colores inválidas %p', (colores) => {
+    expect(() => validarColoresAlta(colores)).toThrow(BadRequestException);
   });
 
   it.each([
@@ -26,7 +78,11 @@ describe('Validación de los DTOs de telas y colores', () => {
   ])(
     'rechaza un alta inválida aunque el cuerpo llegue sin transformar: %p',
     (body) => {
-      expect(() => validarTela(body)).toThrow(BadRequestException);
+      const datos =
+        body && !Array.isArray(body)
+          ? { uso: 'principal', factorConversion: 3, ...body }
+          : body;
+      expect(() => validarTela(datos)).toThrow(BadRequestException);
     },
   );
 

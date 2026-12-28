@@ -47,7 +47,12 @@ module.exports = async function verificarColores(http, consultar, idTela) {
   await consultar('get', ruta).expect(200).expect([color]);
   await consultar('delete', colorRuta).expect(409);
   const { body: segunda } = await consultar('post', '/api/telas')
-    .send({ nombre: 'API Segunda', unidadMedida: 'KG' })
+    .send({
+      nombre: 'API Segunda',
+      unidadMedida: 'KG',
+      uso: 'complemento',
+      factorConversion: 3,
+    })
     .expect(201);
   const segundaRuta = `/api/telas/${segunda.idTela}/colores`;
   await consultar('post', `${segundaRuta}/${color.idColor}`).expect(201);

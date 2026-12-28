@@ -8,12 +8,14 @@ import { PermissionsGuard } from '../auth/permissions.guard';
 import { ColoresController, TelaColoresController } from './colores.controller';
 import { TelasController } from './telas.controller';
 import { TelasService } from './telas.service';
+import { ConversionTelasService } from './conversion-telas.service';
 import { PERMISOS_COLORES, PERMISOS_TELAS } from './telas.permissions';
 
 const operaciones = [
   [TelasController, 'listar', [PERMISOS_TELAS.consultar]],
   [TelasController, 'obtener', [PERMISOS_TELAS.consultar]],
   [TelasController, 'crear', [PERMISOS_TELAS.crear]],
+  [TelasController, 'convertir', [PERMISOS_TELAS.consultar]],
   [TelasController, 'modificar', [PERMISOS_TELAS.modificar]],
   [TelasController, 'darDeBaja', [PERMISOS_TELAS.desactivar]],
   [ColoresController, 'listar', [PERMISOS_COLORES.consultar]],
@@ -88,7 +90,10 @@ describe('Permisos de telas y colores', () => {
     (activa, permiso) => {
       const modificar = jest.fn().mockResolvedValue({ idTela: 1, activa });
       const servicio = { modificar } as unknown as TelasService;
-      const controller = new TelasController(servicio);
+      const controller = new TelasController(
+        servicio,
+        {} as ConversionTelasService,
+      );
       const request = {
         user: { ...usuario, permissions: [PERMISOS_TELAS.modificar] },
       } as AuthenticatedRequest;

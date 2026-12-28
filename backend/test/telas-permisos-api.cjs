@@ -30,6 +30,7 @@ module.exports = async function verificarPermisos(app, consultar, idTela) {
     for (const [metodo, ruta] of [
       ['get', '/api/telas'],
       ['get', `/api/telas/${idTela}`],
+      ['post', `/api/telas/${idTela}/conversion`],
       ['post', '/api/telas'],
       ['patch', `/api/telas/${idTela}`],
       ['delete', `/api/telas/${idTela}`],
